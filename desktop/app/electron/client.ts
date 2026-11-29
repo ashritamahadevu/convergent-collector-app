@@ -139,7 +139,8 @@ export class DashboardClient {
       const page = v as MapPage | null;
       return !!page && Array.isArray(page.files) && Array.isArray(page.edges) &&
         page.files.every((file) => typeof file.path === "string" && typeof file.score === "number" &&
-          ["understood", "in-progress", "not-yet", "skipped"].includes(file.status)) &&
+          ["understood", "in-progress", "not-yet", "skipped"].includes(file.status) &&
+          (file.concept === undefined || typeof file.concept === "string")) &&
         page.edges.every((edge) => typeof edge.fromPath === "string" && typeof edge.toPath === "string");
     });
   }

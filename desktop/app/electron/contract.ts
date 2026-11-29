@@ -16,7 +16,7 @@ export type GrowthPage = {
   firstTry: { completedChecks: number; averageScoreOutOfFive: number | null };
   points: { eventId: string; timestamp: number; scoreOutOfFive: number }[];
 };
-export type MapFile = { path: string; status: UnderstandStatus; score: number; core: boolean };
+export type MapFile = { path: string; status: UnderstandStatus; score: number; core: boolean; concept?: string };
 export type MapEdge = { fromPath: string; toPath: string; kind: string };
 export type MapPage = { files: MapFile[]; edges: MapEdge[] };
 

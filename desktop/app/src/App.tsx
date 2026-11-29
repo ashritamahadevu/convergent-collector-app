@@ -118,21 +118,17 @@ export default function App() {
           {screen === "home" ? homePanel === "projects" ? <ProjectsScreen
             onOpenProject={project => { setSelectedProject(project); navigateTo("history"); }}
             onOpenHistory={() => { setSelectedProject(null); navigateTo("history"); }}
-          /> : homePanel === "settings" ? <SettingsScreen /> : <HomeScreen /> : screen === "history" ? <HistoryScreen
+          /> : homePanel === "settings" ? <SettingsScreen /> : <HomeScreen
+            onOpenProjects={() => setHomePanel("projects")}
+            onOpenSettings={() => setHomePanel("settings")}
+          /> : screen === "history" ? <HistoryScreen
             key={selectedProject?.id ?? "all"}
             project={selectedProject}
             onProjectChange={setSelectedProject}
           /> : screen === "growth" ? <GrowthScreen /> : <MapAllScreen />}
         </div>
-        {screen === "home" && (
-          <>
-            <button className="home-projects-control live-button" onClick={() => setHomePanel(value => value === "projects" ? "home" : "projects")} type="button">
-              {homePanel === "projects" ? "Back to Home" : "Browse projects"}
-            </button>
-            <button className="home-settings-control live-button" onClick={() => setHomePanel(value => value === "settings" ? "home" : "settings")} type="button">
-              {homePanel === "settings" ? "Back to Home" : "Settings"}
-            </button>
-          </>
+        {screen === "home" && homePanel !== "home" && (
+          <button className="home-back-control" type="button" onClick={() => setHomePanel("home")}>Back</button>
         )}
         <nav aria-label="DrawBridge">
           {navItems.map((item) => (

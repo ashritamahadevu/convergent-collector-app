@@ -1,46 +1,78 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BrandLogo from "../components/BrandLogo";
 import Toolbar from "../components/Toolbar";
 import type { GrowthPage } from "../../electron/contract";
 
 const empty: GrowthPage = {
-  days: 7, totalChecks: 0, completedChecks: 0, bypassedChecks: 0,
+  days: null, totalChecks: 0, completedChecks: 0, bypassedChecks: 0,
   averageScoreOutOfFive: null, firstTry: { completedChecks: 0, averageScoreOutOfFive: null }, points: [],
 };
+const DAY = 86400000;
+const GOAL_KEY = "drawbridge-goal-target";
 
-function scoreText(value: number | null): string {
-  return value === null ? "Not scored" : value.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " / 5";
+function monday(timestamp: number): number {
+  const date = new Date(timestamp);
+  const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() - day + 1);
+  return utc.getTime();
+}
+
+function weekLabel(start: number): string {
+  return new Date(start).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 export default function GrowthScreen() {
-  const [days, setDays] = useState<"7" | "30" | "all">("7");
+  const [weeksBack] = useState<6 | 12 | 0>(6);
   const [page, setPage] = useState<GrowthPage>(empty);
-  const [loading, setLoading] = useState(true);
+  const [goal, setGoal] = useState(80);
   const [error, setError] = useState("");
-  const requestNumber = useRef(0);
 
   useEffect(() => {
-    const request = ++requestNumber.current;
-    setLoading(true); setError("");
+    const stored = Number(window.localStorage.getItem(GOAL_KEY));
+    if (Number.isFinite(stored) && stored >= 0 && stored <= 100) setGoal(stored);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     void (async () => {
       try {
         if (!window.drawbridge) throw new Error("Open the desktop app to load growth.");
-        const result = await window.drawbridge.readGrowth(days);
-        if (request !== requestNumber.current) return;
+        const result = await window.drawbridge.readGrowth("all");
+        if (!active) return;
         if (!result.ok) throw new Error(result.error);
         setPage(result.data);
       } catch (e) {
-        if (request !== requestNumber.current) return;
+        if (!active) return;
         setPage(empty);
         setError(e instanceof Error ? e.message : "Growth is unavailable.");
-      } finally {
-        if (request === requestNumber.current) setLoading(false);
       }
     })();
-    return () => { requestNumber.current++; };
-  }, [days]);
+    return () => { active = false; };
+  }, []);
 
-  const peak = Math.max(5, ...page.points.map((point) => point.scoreOutOfFive));
+  const weeks = useMemo(() => {
+    const end = monday(Date.now());
+    const count = weeksBack === 0 ? 8 : weeksBack;
+    const slots = Array.from({ length: count }, (_, index) => end - (count - 1 - index) * 7 * DAY);
+    const sums = new Map<number, { total: number; n: number }>();
+    for (const point of page.points) {
+      const start = monday(point.timestamp);
+      const current = sums.get(start) ?? { total: 0, n: 0 };
+      current.total += Math.min(point.scoreOutOfFive, 5) / 5 * 100;
+      current.n += 1;
+      sums.set(start, current);
+    }
+    return slots.map((start) => {
+      const bucket = sums.get(start);
+      return { start, label: weekLabel(start), percent: bucket ? bucket.total / bucket.n : null, current: start === end };
+    });
+  }, [page.points, weeksBack]);
+
+  const thisWeek = weeks.at(-1)?.percent ?? null;
+  const lastWeek = weeks.at(-2)?.percent ?? null;
+  const delta = thisWeek !== null && lastWeek !== null ? Math.round(thisWeek - lastWeek) : null;
+  const gap = thisWeek === null ? null : Math.max(0, Math.round(goal - thisWeek));
 
   return (
     <div className="relative size-full live-growth">
@@ -48,34 +80,47 @@ export default function GrowthScreen() {
       <BrandLogo className="absolute top-[45px] left-[184px] h-[70px] w-[190px] object-contain" />
       <section className="live-panel" aria-labelledby="growth-heading">
         <header className="live-panel-heading">
-          <h1 id="growth-heading">Growth</h1>
-          <p>Scores from saved checks. A quiet stretch with no checks stays empty.</p>
+          <h1 id="growth-heading">Comprehension score by week</h1>
         </header>
-        <div className="live-filter-row" role="group" aria-label="Growth period">
-          {(["7", "30", "all"] as const).map((value) => (
-            <button className={days === value ? "live-button live-primary" : "live-button"} key={value} type="button" onClick={() => setDays(value)}>
-              {value === "all" ? "All" : value + " days"}
-            </button>
-          ))}
-        </div>
         {error && <p className="live-hint" role="alert">{error}</p>}
-        {loading && <p className="live-hint">Loading growth…</p>}
-        <dl className="live-metrics">
-          <div><dt>Checks</dt><dd>{page.totalChecks}</dd></div>
-          <div><dt>Scored</dt><dd>{page.completedChecks}</dd></div>
-          <div><dt>Average</dt><dd>{scoreText(page.averageScoreOutOfFive)}</dd></div>
-          <div><dt>First try</dt><dd>{scoreText(page.firstTry.averageScoreOutOfFive)}</dd></div>
-          <div><dt>Bypassed</dt><dd>{page.bypassedChecks}</dd></div>
+        <dl className="live-metrics growth-summary">
+          <div><dt>This week’s score</dt><dd>{thisWeek === null ? "—" : Math.round(thisWeek) + "%"}</dd><dd className="growth-note">Average of scored checks</dd></div>
+          <div><dt>Weekly goal</dt><dd>{goal}%</dd><dd className="growth-note">Set on Home</dd></div>
+          <div><dt>Gap to goal</dt><dd>{gap === null ? "—" : gap === 0 ? "Met" : gap + " pts"}</dd><dd className="growth-note">Points left to reach {goal}%</dd></div>
         </dl>
-        <ol className="live-bars" aria-label="Score points">
-          {page.points.length === 0 && <li className="live-hint">No scored checks in this period.</li>}
-          {page.points.slice(-24).map((point) => (
-            <li key={point.eventId}>
-              <span style={{ height: Math.max(4, (point.scoreOutOfFive / peak) * 120) }} />
-              <strong>{point.scoreOutOfFive.toLocaleString(undefined, { maximumFractionDigits: 1 })}</strong>
-            </li>
-          ))}
-        </ol>
+        <div className="score-chart">
+          <div className="score-chart-head">
+            <strong>{thisWeek === null ? "—" : Math.round(thisWeek) + "%"}</strong>
+            <span>{delta === null ? "No earlier week to compare" : delta >= 0 ? `Up ${delta} from last week` : `Down ${Math.abs(delta)} from last week`}</span>
+            <p><i className="is-past" />Earlier weeks<i className="is-now" />This week<i className="is-goal" />Goal {goal}%</p>
+          </div>
+          <div className="score-chart-plot">
+            <div className="score-axis" aria-hidden="true"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
+            <div className="score-columns">
+              <div className="score-grid">
+                <div className="score-goal" style={{ bottom: goal + "%" }} />
+                {weeks.map((week) => (
+                  <div className="score-week" key={week.start} aria-label={week.label + (week.percent === null ? ", no scored checks" : ", " + Math.round(week.percent) + " percent")}>
+                    {Array.from({ length: 8 }, (_, column) => (
+                      <div className="score-cells" key={column}>
+                        {Array.from({ length: 20 }, (_, row) => {
+                          const filled = week.percent !== null && week.percent >= (19 - row) * 5;
+                          return <span key={row} className={filled ? week.current ? "is-now" : "is-past" : ""} />;
+                        })}
+                      </div>
+                    ))}
+                    {week.current && (
+                      <img className="score-goblin" alt="" src="./assets/home/goblin_sprite.png" style={{ bottom: (week.percent ?? 0) + "%" }} />
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="score-labels">
+                {weeks.map((week) => <em key={week.start}>{week.label}</em>)}
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );

@@ -4,7 +4,9 @@ import Toolbar from "../components/Toolbar";
 import type { HomeSummary, DueCard, RankReport } from "../../electron/contract";
 import type { ReviewEvent } from "../../../../src/dashboard/protocol";
 
-const defaultGoal = "Raise your comprehension score to 80%.";
+const GOAL_TARGET_KEY = "drawbridge-goal-target";
+const GOAL_METRIC_KEY = "drawbridge-goal-metric";
+const goalMetrics = ["comprehension score", "first-try score"];
 
 const assetPathPrefix = "./assets/home";
 const imgEllipse12 = `${assetPathPrefix}/e05a2.svg`;
@@ -199,13 +201,13 @@ function GoblinCard({ rank }: { rank: RankReport | null }) {
   );
 }
 
-function StatsCard({ rank, due, onReview }: { rank: RankReport | null; due: DueCard[]; onReview: (topic: string) => void }) {
+function StatsCard({ rank }: { rank: RankReport | null }) {
   return (
-    <section className="home-glass-card absolute left-[782px] top-[346px] h-[400px] w-[582px] rounded-[32px]">
-      <h2 className="absolute left-[27px] top-[25px] font-['Inter:Semi_Bold'] text-[14px] leading-[21px] font-semibold text-[#6c7b6e]">
+    <section className="home-glass-card absolute left-[782px] top-[346px] h-[292px] w-[582px] rounded-[32px]">
+      <h2 className="absolute left-[27px] top-[18px] font-['Inter:Semi_Bold'] text-[14px] leading-[21px] font-semibold text-[#6c7b6e]">
         Stats{rank?.frozen ? " · Quiet week" : ""}
       </h2>
-      <div className="absolute top-[52px] right-[27px] left-[27px]">
+      <div className="absolute top-[44px] right-[27px] left-[27px]">
         {statRows.map((stat, rowIndex) => {
           const value = rank ? rank.stats[stat.key] : 0;
           const filled = Math.round(Number(value) / 10);
@@ -223,15 +225,26 @@ function StatsCard({ rank, due, onReview }: { rank: RankReport | null; due: DueC
           );
         })}
       </div>
-      <div className="absolute right-[27px] bottom-[12px] left-[27px]">
-        <p className="mb-[4px] font-['Inter:Semi_Bold'] text-[13px] text-[#6c7b6e]">Due for review</p>
-        {due.length === 0 ? <p className="text-[13px] text-[#74ab7b]">Nothing due.</p> : due.slice(0, 2).map((card) => (
-          <button className="live-button mr-[8px]" key={(card.topic ?? card.concept) + card.dueAt} type="button"
-            onClick={() => card.topic && onReview(card.topic)} disabled={!card.topic}>
-            Review {card.topic} in editor
-          </button>
-        ))}
-      </div>
+    </section>
+  );
+}
+
+function ReviewCard({ due, onReview }: { due: DueCard[]; onReview: (topic: string) => void }) {
+  return (
+    <section className="home-glass-card home-review-card" aria-label="Review these functions">
+      <h2>Review these functions</h2>
+      {due.length === 0 ? <p>Nothing is due.</p> : (
+        <ul>
+          {due.map((card) => (
+            <li key={(card.topic ?? card.concept) + card.dueAt}>
+              <span>{card.topic ?? card.concept}</span>
+              <button className="home-review-action" type="button" disabled={!card.topic} onClick={() => card.topic && onReview(card.topic)}>
+                Review
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -286,7 +299,10 @@ function RecentPastesCard({ reviews, loading }: { reviews: ReviewEvent[]; loadin
   );
 }
 
-export default function DashboardDrawbridge() {
+export default function DashboardDrawbridge({ onOpenProjects, onOpenSettings }: {
+  onOpenProjects: () => void;
+  onOpenSettings: () => void;
+}) {
   const [home, setHome] = useState<HomeSummary>({ recentChecks: [], weakPoints: [] });
   const [rank, setRank] = useState<RankReport | null>(null);
   const [due, setDue] = useState<DueCard[]>([]);
@@ -321,10 +337,16 @@ export default function DashboardDrawbridge() {
     void refresh();
     return () => { requestNumber.current++; };
   }, []);
-  const [goal, setGoal] = useState(
-    () => window.localStorage.getItem("drawbridge-weekly-goal") ?? defaultGoal,
-  );
-  const [draft, setDraft] = useState(goal);
+  const [goalTarget, setGoalTarget] = useState(() => {
+    const stored = Number(window.localStorage.getItem(GOAL_TARGET_KEY));
+    return Number.isFinite(stored) && stored >= 0 && stored <= 100 ? stored : 80;
+  });
+  const [goalMetric, setGoalMetric] = useState(() => {
+    const stored = window.localStorage.getItem(GOAL_METRIC_KEY);
+    return stored && goalMetrics.includes(stored) ? stored : goalMetrics[0];
+  });
+  const [draftTarget, setDraftTarget] = useState(String(goalTarget));
+  const [draftMetric, setDraftMetric] = useState(goalMetric);
   const [isEditing, setIsEditing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -333,8 +355,19 @@ export default function DashboardDrawbridge() {
   }, [isEditing]);
 
   const beginEditing = () => {
-    setDraft(goal);
+    setDraftTarget(String(goalTarget));
+    setDraftMetric(goalMetric);
     setIsEditing(true);
+  };
+
+  const saveGoal = () => {
+    const next = Math.min(100, Math.max(0, Math.round(Number(draftTarget))));
+    if (!Number.isFinite(next)) return;
+    setGoalTarget(next);
+    setGoalMetric(draftMetric);
+    window.localStorage.setItem(GOAL_TARGET_KEY, String(next));
+    window.localStorage.setItem(GOAL_METRIC_KEY, draftMetric);
+    setIsEditing(false);
   };
 
   return (
@@ -343,21 +376,24 @@ export default function DashboardDrawbridge() {
       data-node-id="1:98"
       data-name="Dashboard Drawbridge"
     >
-      <button className="home-refresh-control live-button" disabled={loading} onClick={() => void refresh()}>
-        {loading ? "Loading…" : "Refresh"}
-      </button>
-      {(loading || error) && <p className={"home-data-status" + (error ? " home-data-error" : "")}
-        role={error ? "alert" : "status"}>
-        {error ? "Home data unavailable. Check the backend, then Refresh. " + error : "Loading saved checks…"}
+      {error && <p className="home-data-status home-data-error" role="alert">
+        Home data unavailable. <button className="home-text-button" type="button" onClick={() => void refresh()}>Try again</button>
       </p>}
       <Toolbar active="home" />
       <div className="absolute contents left-[174px] top-[41px]" data-node-id="1:108">
         <div className="absolute contents inset-[4.2%_75.49%_91.41%_12.08%]" data-node-id="1:109">
           <BrandLogo className="absolute top-[45px] left-[184px] h-[70px] w-[190px] object-contain" />
         </div>
+        <button aria-label="Settings" className="home-gear" type="button" onClick={onOpenSettings}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" d="M10.3 2.8h3.4l.4 2.1a6 6 0 0 1 1.6.9l2-1 2.4 2.4-1 2a6 6 0 0 1 .9 1.6l2.1.4v3.4l-2.1.4a6 6 0 0 1-.9 1.6l1 2-2.4 2.4-2-1a6 6 0 0 1-1.6.9l-.4 2.1h-3.4l-.4-2.1a6 6 0 0 1-1.6-.9l-2 1-2.4-2.4 1-2a6 6 0 0 1-.9-1.6l-2.1-.4V9.2l2.1-.4a6 6 0 0 1 .9-1.6l-1-2 2.4-2.4 2 1a6 6 0 0 1 1.6-.9l.4-2.1Z" />
+            <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+        </button>
         <User className="absolute flex h-[50px] items-center justify-center left-[1118px] top-[41px] w-[246px]" />
         <GoblinCard rank={rank} />
-        <StatsCard due={due} onReview={(topic) => { void window.drawbridge?.openRecall(topic); }} rank={rank} />
+        <StatsCard rank={rank} />
+        <ReviewCard due={due} onReview={(topic) => { void window.drawbridge?.openRecall(topic); }} />
         <section aria-label="Weak points" className="home-weak-points">
           {[0, 1, 2].map(index => {
             const point = home.weakPoints[index];
@@ -386,58 +422,41 @@ export default function DashboardDrawbridge() {
             className="[word-break:break-word] absolute font-['Inter:Bold'] font-bold h-[26px] leading-[1.5] left-[194px] not-italic text-[17px] text-[rgba(189,219,193,0.5)] top-[805px] tracking-[0.34px] w-[261px]"
             data-node-id="1:144"
           >
-            Weekly Goal · Local demo
+            Weekly Goal · <button className="home-text-button" type="button" onClick={onOpenProjects}>Projects</button>
           </p>
-          <div
-            className="absolute bg-[rgba(217,217,217,0)] border border-[rgba(189,219,193,0.5)] border-solid inset-[78.03%_48.82%_18.26%_46.53%] opacity-50 rounded-[10px]"
-            data-node-id="1:145"
-          />
-          <p
-            className="[word-break:break-word] absolute font-['Inter:Medium'] font-medium h-[26px] leading-[1.5] left-[687px] not-italic text-[17px] text-[rgba(189,219,193,0.5)] top-[805px] tracking-[0.34px] w-[34px]"
-            data-node-id="1:146"
-          >
-            edit
-          </p>
-          <button
-            aria-label="Edit weekly goal"
-            className="interactive-control absolute h-[38px] left-[670px] rounded-[10px] top-[799px] w-[67px]"
-            onClick={beginEditing}
-            type="button"
-          />
           {isEditing ? (
-            <input
-              aria-label="Weekly goal"
-              className="goal-editor absolute bg-transparent font-['Inter:Medium'] font-medium h-[50px] left-[193px] leading-[1.5] text-[#f6f6f6] text-[30px] top-[843px] tracking-[0.6px] w-[544px]"
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  setGoal(draft);
-                  window.localStorage.setItem("drawbridge-weekly-goal", draft);
-                  setIsEditing(false);
-                }
-                if (event.key === "Escape") {
-                  setDraft(goal);
-                  setIsEditing(false);
-                }
-              }}
-              ref={inputRef}
-              value={draft}
-            />
+            <button className="goal-done" type="button" onMouseDown={(event) => event.preventDefault()} onClick={saveGoal}>Done</button>
+          ) : (
+            <button aria-label="Edit weekly goal" className="goal-pencil" onClick={beginEditing} type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z" />
+                <path fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" d="M13.5 6.5l3 3" />
+              </svg>
+            </button>
+          )}
+          {isEditing ? (
+            <p className="goal-editor absolute left-[193px] top-[843px] w-[544px] text-[28px] leading-[1.4] text-[#f6f6f6]"
+              onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) saveGoal(); }}>
+              Raise your{" "}
+              <select aria-label="Goal metric" value={draftMetric} onChange={(event) => setDraftMetric(event.target.value)}>
+                {goalMetrics.map((metric) => <option key={metric} value={metric}>{metric}</option>)}
+              </select>
+              {" "}to{" "}
+              <input aria-label="Goal percent" ref={inputRef} inputMode="numeric" value={draftTarget}
+                onChange={(event) => setDraftTarget(event.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") saveGoal();
+                  if (event.key === "Escape") setIsEditing(false);
+                }} />
+              %.
+            </p>
           ) : (
             <p
               className="[word-break:break-word] absolute font-['Inter:Medium'] font-medium h-[89px] leading-[0] left-[193px] not-italic text-[#bddbc1] text-[30px] top-[850px] tracking-[0.6px] w-[544.019px]"
               data-node-id="1:147"
             >
-              {goal === defaultGoal ? (
-                <>
-                  <span className="leading-[1.5] text-[#f6f6f6]">
-                    Raise your comprehension score to{" "}
-                  </span>
-                  <span className="leading-[1.5] text-[#74ab7b]">80%.</span>
-                </>
-              ) : (
-                <span className="leading-[1.5] text-[#f6f6f6]">{goal}</span>
-              )}
+              <span className="leading-[1.5] text-[#f6f6f6]">Raise your {goalMetric} to </span>
+              <span className="leading-[1.5] text-[#74ab7b]">{goalTarget}%.</span>
             </p>
           )}
         </div>

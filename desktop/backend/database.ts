@@ -258,10 +258,11 @@ export class DashboardDatabase {
   }
 
   map(now = Date.now()) {
-    const files = this.files() as FileKnowledge[];
-    const mastery = this.mastery() as ConceptMastery[];
-    const cards = (this.recall() as RecallCard[]);
-    return { files: fileUnderstanding(files, mastery, cards, now), edges: this.edges() };
+    const stored = this.files() as (FileKnowledge & { concepts?: string[] })[];
+    const conceptOf = new Map(stored.map((file) => [file.path, file.concepts?.[0] ?? ""]));
+    const files = fileUnderstanding(stored, this.mastery() as ConceptMastery[], this.recall() as RecallCard[], now)
+      .map((file) => ({ ...file, concept: conceptOf.get(file.path) ?? "" }));
+    return { files, edges: this.edges() };
   }
 
   private rankSnapshot(): RankSnapshot | null {

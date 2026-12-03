@@ -299,7 +299,7 @@ test("open-file baseline turns a whole-file write into the added lines", () => {
   assert.equal(equivalentText("a\r\nb\n", "a\nb"), true);
 });
 
-test("disk fallback ignores focused single insertions, typing, and bulk checkouts", () => {
+test("disk fallback quizzes a saved write and ignores a dirty insertion in the focused editor", () => {
   const base = {
     suppressed: false,
     processing: false,
@@ -313,9 +313,9 @@ test("disk fallback ignores focused single insertions, typing, and bulk checkout
     threshold: THRESHOLD,
     hasBaseline: true,
   };
-  assert.equal(shouldUseDiskFallback({ ...base, bigSingle: true }), false);
+  assert.equal(shouldUseDiskFallback({ ...base, bigSingle: true }), true, "a saved write in the focused editor is not an inline insertion");
   assert.equal(shouldUseDiskFallback({ ...base, isDirty: true }), false);
-  assert.equal(shouldUseDiskFallback(base), false, "the focused editor is not a disk write");
+  assert.equal(shouldUseDiskFallback(base), true, "a clean focused file is a disk write");
   assert.equal(shouldUseDiskFallback({ ...base, isActive: false, isDirty: true }), true);
   assert.equal(shouldUseDiskFallback({ ...base, totalInserted: 20 }), false);
   assert.equal(shouldUseDiskFallback({ ...base, hasBaseline: false }), false);

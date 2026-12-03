@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import BrandLogo from "../components/BrandLogo";
 import Toolbar from "../components/Toolbar";
-import type { HomeSummary, DueCard, RankReport } from "../../electron/contract";
+import type { HomeSummary, RankReport } from "../../electron/contract";
 import type { ReviewEvent } from "../../../../src/dashboard/protocol";
+import { readGoblinName } from "../goblinName";
+import { goblinSprites } from "../goblinSprites";
 
 const GOAL_TARGET_KEY = "drawbridge-goal-target";
 const GOAL_METRIC_KEY = "drawbridge-goal-metric";
@@ -16,7 +18,6 @@ const imgGroup2 = `${assetPathPrefix}/a43e2.svg`;
 const imgGroup3 = `${assetPathPrefix}/c8c72.svg`;
 const imgGroup4 = `${assetPathPrefix}/5f1fb.svg`;
 const imgGroup5 = `${assetPathPrefix}/2fd73.svg`;
-const goblinSprite = `${assetPathPrefix}/goblin_sprite.png`;
 
 const pasteScoreColors = ["#58805F", "#6A9A71", "#74AB7B"] as const;
 
@@ -183,40 +184,33 @@ function HomeToolbar({ className }: { className?: string }) {
 
 function GoblinCard({ rank }: { rank: RankReport | null }) {
   const stage = rank ? rankLabels[rank.stage] : "Peasant";
+  const [name] = useState(readGoblinName);
   return (
-    <section className="absolute left-[174px] top-[346px] h-[400px] w-[582px]">
-      <img
-        alt=""
-        className="absolute left-[159px] top-[64px] h-[214px] w-[264px]"
-        src={goblinSprite}
-        style={{ imageRendering: "pixelated" }}
-      />
-      <p className="absolute top-[302px] left-0 w-full text-center font-['Inter:Bold'] text-[30px] leading-[45px] font-bold text-[#bddbc1]">
-        {stage}
-      </p>
-      <p className="absolute top-[346px] left-1/2 flex h-[28px] -translate-x-1/2 items-center rounded-full bg-[#bddbc1] px-[14px] font-['Inter:Bold'] text-[14px] leading-[21px] font-bold text-[#0a0c0b]">
-        {rank ? Math.round(rank.stats.total) + " total" : "No checks yet"}
-      </p>
+    <section className="home-glass-card absolute left-[174px] top-[346px] h-[368px] w-[582px] rounded-[32px]">
+      <h2 className="absolute left-[27px] top-[22px] font-['Inter:Semi_Bold'] text-[14px] leading-[21px] font-semibold text-[#6c7b6e]">Your goblin</h2>
+      <img alt="" className="goblin-portrait" src={goblinSprites[rank?.stage ?? "peasant"]} />
+      <p className="absolute top-[258px] left-8 right-8 truncate text-center font-['Inter:Bold'] text-[28px] leading-[36px] font-bold text-[#bddbc1]">{name}</p>
+      <p className="absolute top-[308px] left-1/2 flex h-[28px] -translate-x-1/2 items-center rounded-full bg-[#bddbc1] px-[14px] font-['Inter:Bold'] text-[14px] leading-[21px] font-bold text-[#0a0c0b]">{stage}</p>
     </section>
   );
 }
 
 function StatsCard({ rank }: { rank: RankReport | null }) {
   return (
-    <section className="home-glass-card absolute left-[782px] top-[346px] h-[292px] w-[582px] rounded-[32px]">
-      <h2 className="absolute left-[27px] top-[18px] font-['Inter:Semi_Bold'] text-[14px] leading-[21px] font-semibold text-[#6c7b6e]">
+    <section className="home-glass-card absolute left-[782px] top-[346px] h-[368px] w-[582px] rounded-[32px]">
+      <h2 className="absolute left-[27px] top-[22px] font-['Inter:Semi_Bold'] text-[14px] leading-[21px] font-semibold text-[#6c7b6e]">
         Stats{rank?.frozen ? " · Quiet week" : ""}
       </h2>
-      <div className="absolute top-[44px] right-[27px] left-[27px]">
+      <div className="absolute top-[58px] right-[27px] left-[27px]">
         {statRows.map((stat, rowIndex) => {
           const value = rank ? rank.stats[stat.key] : 0;
           const filled = Math.round(Number(value) / 10);
           return (
-            <div className={`relative h-[46px] ${rowIndex > 0 ? "border-t border-white/[0.08]" : ""}`} key={stat.key}>
-              <p className="absolute top-[4px] left-0 font-['Inter:Semi_Bold'] text-[16px] leading-[24px] font-semibold text-[#bddbc1]">{stat.title}</p>
-              <p className="absolute top-[24px] left-0 font-['Inter:Medium'] text-[13px] leading-[20px] font-medium text-[#74ab7b]">{stat.detail}</p>
-              <p className="absolute top-[4px] right-0 font-['Inter:Semi_Bold'] text-[16px] leading-[24px] font-semibold text-[#bddbc1]">{Math.round(Number(value))}</p>
-              <div className="absolute top-[26px] right-0 flex gap-[3px]" aria-hidden="true">
+            <div className={`relative h-[58px] ${rowIndex > 0 ? "border-t border-white/[0.08]" : ""}`} key={stat.key}>
+              <p className="absolute top-[8px] left-0 font-['Inter:Semi_Bold'] text-[16px] leading-[24px] font-semibold text-[#bddbc1]">{stat.title}</p>
+              <p className="absolute top-[32px] left-0 font-['Inter:Medium'] text-[13px] leading-[20px] font-medium text-[#74ab7b]">{stat.detail}</p>
+              <p className="absolute top-[8px] right-0 font-['Inter:Semi_Bold'] text-[16px] leading-[24px] font-semibold text-[#bddbc1]">{Math.round(Number(value))}</p>
+              <div className="absolute top-[36px] right-0 flex gap-[3px]" aria-hidden="true">
                 {Array.from({ length: 10 }, (_, blockIndex) => (
                   <span className={`h-[6px] w-[12px] rounded-[1.5px] ${blockIndex < filled ? "bg-[#74ab7b]" : "bg-[#2b3530]"}`} key={blockIndex} />
                 ))}
@@ -225,26 +219,6 @@ function StatsCard({ rank }: { rank: RankReport | null }) {
           );
         })}
       </div>
-    </section>
-  );
-}
-
-function ReviewCard({ due, onReview }: { due: DueCard[]; onReview: (topic: string) => void }) {
-  return (
-    <section className="home-glass-card home-review-card" aria-label="Review these functions">
-      <h2>Review these functions</h2>
-      {due.length === 0 ? <p>Nothing is due.</p> : (
-        <ul>
-          {due.map((card) => (
-            <li key={(card.topic ?? card.concept) + card.dueAt}>
-              <span>{card.topic ?? card.concept}</span>
-              <button className="home-review-action" type="button" disabled={!card.topic} onClick={() => card.topic && onReview(card.topic)}>
-                Review
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
@@ -285,12 +259,12 @@ function PasteDial({ review, index, loading }: { review?: ReviewEvent; index: nu
 
 function RecentPastesCard({ reviews, loading }: { reviews: ReviewEvent[]; loading: boolean }) {
   return (
-    <section className="absolute top-[783px] left-[782px] h-[200px] w-[582px]">
+    <section className="absolute top-[742px] left-[782px] h-[240px] w-[582px]">
       <div className="absolute inset-0 rounded-[20px] border border-[rgba(189,219,193,0.5)] bg-[#2b2b2b] opacity-50" />
-      <h2 className="absolute top-[22px] left-[19px] font-['Inter:Semi_Bold'] text-[14px] leading-[21px] font-semibold text-[#748376]">
+      <h2 className="absolute top-[28px] left-[19px] font-['Inter:Semi_Bold'] text-[14px] leading-[21px] font-semibold text-[#748376]">
         Recent checks
       </h2>
-      <div className="absolute top-[53px] left-[20px] flex gap-[10px]">
+      <div className="absolute top-[78px] left-[20px] flex gap-[10px]">
         {[0, 1, 2].map(index => (
           <PasteDial index={index} key={reviews[index]?.eventId ?? index} review={reviews[index]} loading={loading} />
         ))}
@@ -299,13 +273,9 @@ function RecentPastesCard({ reviews, loading }: { reviews: ReviewEvent[]; loadin
   );
 }
 
-export default function DashboardDrawbridge({ onOpenProjects, onOpenSettings }: {
-  onOpenProjects: () => void;
-  onOpenSettings: () => void;
-}) {
+export default function DashboardDrawbridge({ onOpenProjects }: { onOpenProjects: () => void }) {
   const [home, setHome] = useState<HomeSummary>({ recentChecks: [], weakPoints: [] });
   const [rank, setRank] = useState<RankReport | null>(null);
-  const [due, setDue] = useState<DueCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requestNumber = useRef(0);
@@ -315,19 +285,15 @@ export default function DashboardDrawbridge({ onOpenProjects, onOpenSettings }: 
     try {
       if (!window.drawbridge) throw new Error("Open the desktop app to connect to saved reviews.");
       const result = await window.drawbridge.readHome();
-      const [rankResult, dueResult] = await Promise.all([
-        window.drawbridge.readRank(), window.drawbridge.readDue(),
-      ]);
+      const rankResult = await window.drawbridge.readRank();
       if (request !== requestNumber.current) return;
       if (!result.ok) throw new Error(result.error);
       setHome(result.data);
       setRank(rankResult.ok ? rankResult.data : null);
-      setDue(dueResult.ok ? dueResult.data.cards.filter((card) => card.topic) : []);
     } catch (e) {
       if (request !== requestNumber.current) return;
       setHome({ recentChecks: [], weakPoints: [] });
       setRank(null);
-      setDue([]);
       setError(e instanceof Error ? e.message : "Home data unavailable. Check the backend and Refresh.");
     } finally {
       if (request === requestNumber.current) setLoading(false);
@@ -384,45 +350,40 @@ export default function DashboardDrawbridge({ onOpenProjects, onOpenSettings }: 
         <div className="absolute contents inset-[4.2%_75.49%_91.41%_12.08%]" data-node-id="1:109">
           <BrandLogo className="absolute top-[45px] left-[184px] h-[70px] w-[190px] object-contain" />
         </div>
-        <button aria-label="Settings" className="home-gear" type="button" onClick={onOpenSettings}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" d="M10.3 2.8h3.4l.4 2.1a6 6 0 0 1 1.6.9l2-1 2.4 2.4-1 2a6 6 0 0 1 .9 1.6l2.1.4v3.4l-2.1.4a6 6 0 0 1-.9 1.6l1 2-2.4 2.4-2-1a6 6 0 0 1-1.6.9l-.4 2.1h-3.4l-.4-2.1a6 6 0 0 1-1.6-.9l-2 1-2.4-2.4 1-2a6 6 0 0 1-.9-1.6l-2.1-.4V9.2l2.1-.4a6 6 0 0 1 .9-1.6l-1-2 2.4-2.4 2 1a6 6 0 0 1 1.6-.9l.4-2.1Z" />
-            <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          </svg>
-        </button>
-        <User className="absolute flex h-[50px] items-center justify-center left-[1118px] top-[41px] w-[246px]" />
         <GoblinCard rank={rank} />
         <StatsCard rank={rank} />
-        <ReviewCard due={due} onReview={(topic) => { void window.drawbridge?.openRecall(topic); }} />
         <section aria-label="Weak points" className="home-weak-points">
           {[0, 1, 2].map(index => {
             const point = home.weakPoints[index];
             const name = loading ? "Loading…" : error ? "Unavailable" : point?.concept ??
               (home.weakPoints.length ? "No more concepts" : "Not assessed yet");
             const file = point?.filePath?.split(/[\\/]/).pop() ?? "No linked file";
-            const evidence = point ? file + " · " + (point.averageScore * 100).toLocaleString(undefined, { maximumFractionDigits: 1 }) +
-              "% · " + point.scoredChecks + (point.scoredChecks === 1 ? " check" : " checks") :
-              loading ? "Fetching saved reviews" : error ? "Check backend and Refresh" : "No scored concept evidence";
+            const percent = point ? (point.averageScore * 100).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%" : "";
+            const empty = loading ? "Fetching saved reviews" : error ? "Check backend and Refresh" : "No scored concept evidence";
             return <article key={index} className="home-weak-card" aria-label={"Weak point " + (index + 1)}
               style={{ left: 174 + index * 420 }}
               title={point ? point.project.name + " · " + (point.filePath ?? "No linked file") +
-                " · Mean assessment across " + point.scoredChecks + " tagged checks" : evidence}>
+                " · Mean assessment across " + point.scoredChecks + " tagged checks" : empty}>
               <p className="home-weak-label">Weak Point #{index + 1}</p>
               <p className="home-weak-concept">{name}</p>
-              <p className="home-weak-evidence">{evidence}</p>
+              <p className="home-weak-file">{point ? file : empty}</p>
+              <p className="home-weak-evidence">{point ? percent : ""}</p>
             </article>;
           })}
         </section>
-        <div className="absolute contents left-[174px] top-[783px]" data-node-id="1:142">
+        <div className="absolute contents left-[174px] top-[742px]" data-node-id="1:142">
           <div
-            className="absolute bg-[#2b2b2b] border border-[rgba(189,219,193,0.5)] border-solid inset-[76.46%_47.47%_4%_12.08%] opacity-50 rounded-[20px]"
+            className="absolute left-[174px] top-[742px] h-[240px] w-[582px] rounded-[20px] border border-[rgba(189,219,193,0.5)] bg-[#2b2b2b] opacity-50"
             data-node-id="1:143"
           />
           <p
-            className="[word-break:break-word] absolute font-['Inter:Bold'] font-bold h-[26px] leading-[1.5] left-[194px] not-italic text-[17px] text-[rgba(189,219,193,0.5)] top-[805px] tracking-[0.34px] w-[261px]"
+            className="[word-break:break-word] absolute font-['Inter:Bold'] font-bold h-[26px] leading-[1.5] left-[194px] not-italic text-[17px] text-[rgba(189,219,193,0.5)] top-[764px] tracking-[0.34px] w-[261px]"
             data-node-id="1:144"
           >
             Weekly Goal · <button className="home-text-button" type="button" onClick={onOpenProjects}>Projects</button>
+          </p>
+          <p className="absolute left-[194px] top-[798px] font-['Inter:Medium'] text-[13px] text-[#6c7b6e]">
+            Week of {new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 86400000).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
           </p>
           {isEditing ? (
             <button className="goal-done" type="button" onMouseDown={(event) => event.preventDefault()} onClick={saveGoal}>Done</button>
@@ -435,7 +396,7 @@ export default function DashboardDrawbridge({ onOpenProjects, onOpenSettings }: 
             </button>
           )}
           {isEditing ? (
-            <p className="goal-editor absolute left-[193px] top-[843px] w-[544px] text-[28px] leading-[1.4] text-[#f6f6f6]"
+            <p className="goal-editor absolute left-[193px] top-[822px] w-[544px] text-[28px] leading-[1.4] text-[#f6f6f6]"
               onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) saveGoal(); }}>
               Raise your{" "}
               <select aria-label="Goal metric" value={draftMetric} onChange={(event) => setDraftMetric(event.target.value)}>
@@ -452,7 +413,7 @@ export default function DashboardDrawbridge({ onOpenProjects, onOpenSettings }: 
             </p>
           ) : (
             <p
-              className="[word-break:break-word] absolute font-['Inter:Medium'] font-medium h-[89px] leading-[0] left-[193px] not-italic text-[#bddbc1] text-[30px] top-[850px] tracking-[0.6px] w-[544.019px]"
+              className="[word-break:break-word] absolute font-['Inter:Medium'] font-medium h-[89px] leading-[0] left-[193px] not-italic text-[#bddbc1] text-[30px] top-[836px] tracking-[0.6px] w-[544.019px]"
               data-node-id="1:147"
             >
               <span className="leading-[1.5] text-[#f6f6f6]">Raise your {goalMetric} to </span>

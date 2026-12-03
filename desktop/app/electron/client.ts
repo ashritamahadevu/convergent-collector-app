@@ -18,12 +18,13 @@ const timestamp = (v: unknown) => v === null || (Number.isSafeInteger(v) && (v a
 
 /** Talks to the standalone backend. That process remains the sole SQLite and token owner. */
 export class DashboardClient {
-  constructor(private readonly settings: { directory: string; port: number }) {}
+  constructor(private readonly settings: { directory: string; port: number; demoScenarios?: boolean }) {}
 
-  static fromEnvironment() {
+  static fromEnvironment(options?: { demoScenarios?: boolean }) {
     return new DashboardClient({
       directory: path.resolve(process.env.DRAWBRIDGE_DATA_DIR ?? path.join(os.homedir(), ".drawbridge")),
       port: Number(process.env.DRAWBRIDGE_PORT ?? 43821),
+      demoScenarios: options?.demoScenarios === true,
     });
   }
 
@@ -40,7 +41,11 @@ export class DashboardClient {
     try {
       const response = await fetch(`http://127.0.0.1:${this.settings.port}${route}`, {
         method: body === undefined ? "GET" : "POST",
-        headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(this.settings.demoScenarios ? { "X-Drawbridge-Demo": "1" } : {}),
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
         body: body === undefined ? undefined : JSON.stringify(body),
         redirect: "error",
         signal: AbortSignal.timeout(5000),
@@ -140,7 +145,8 @@ export class DashboardClient {
       return !!page && Array.isArray(page.files) && Array.isArray(page.edges) &&
         page.files.every((file) => typeof file.path === "string" && typeof file.score === "number" &&
           ["understood", "in-progress", "not-yet", "skipped"].includes(file.status) &&
-          (file.concept === undefined || typeof file.concept === "string")) &&
+          (file.concept === undefined || typeof file.concept === "string") &&
+          (file.topic === undefined || typeof file.topic === "string")) &&
         page.edges.every((edge) => typeof edge.fromPath === "string" && typeof edge.toPath === "string");
     });
   }
@@ -150,6 +156,20 @@ export class DashboardClient {
       const page = v as { settings?: unknown } | null;
       return !!page && (page.settings === null || isSettingsEvent(page.settings));
     });
+  }
+
+  readScenario(): Promise<Result<{ scenario: string | null }>> {
+    return this.request("/v1/demo/scenario", (v): v is { scenario: string | null } => {
+      const page = v as { scenario?: unknown } | null;
+      return !!page && (page.scenario === null || typeof page.scenario === "string");
+    });
+  }
+
+  loadScenario(name: string): Promise<Result<{ scenario: string | null }>> {
+    return this.request("/v1/demo/scenario", (v): v is { scenario: string | null } => {
+      const page = v as { scenario?: unknown } | null;
+      return !!page && page.scenario === (name || null);
+    }, { name: name || null });
   }
 
   writeSettings(event: unknown): Promise<Result<{ eventId: string }>> {

@@ -1,14 +1,19 @@
 import * as http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { isDashboardEvent } from "../../src/dashboard/protocol";
-import { DashboardDatabase } from "./database";
+import { demoEvents, isDemoScenario } from "../../src/dashboard/demoScenarios";
+import { DashboardDatabase, withDemoView } from "./database";
 import { isProjectId } from "../../src/dashboard/views";
 
-export async function startDashboardBackend(options: { databasePath: string; token: string; port?: number }) {
+export async function startDashboardBackend(options: { databasePath: string; token: string; port?: number; demoScenarios?: boolean }) {
   if (!/^[a-f0-9]{64}$/.test(options.token)) throw new Error("A 32-byte hex pairing token is required");
   const database = new DashboardDatabase(options.databasePath);
   let lastSeenAt: number | null = null;
-  const server = http.createServer(async (req, res) => {
+  const server = http.createServer((req, res) => {
+    const demoView = options.demoScenarios === true && req.headers["x-drawbridge-demo"] === "1";
+    withDemoView(demoView, () => { void respond(req, res, demoView); });
+  });
+  async function respond(req: http.IncomingMessage, res: http.ServerResponse, demoView: boolean) {
     const reply = (status: number, value: unknown) => {
       res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
       res.end(JSON.stringify(value));
@@ -50,6 +55,21 @@ export async function startDashboardBackend(options: { databasePath: string; tok
       if (req.method === "GET" && url.pathname === "/v1/checks") { reply(200, { checks: database.checks() }); return; }
       if (req.method === "GET" && url.pathname === "/v1/settings") { reply(200, { settings: database.settings() }); return; }
       if (req.method === "GET" && url.pathname === "/v1/rank") { reply(200, database.rank()); return; }
+      if (demoView && req.method === "GET" && url.pathname === "/v1/demo/scenario") {
+        reply(200, { scenario: database.activeScenario() }); return;
+      }
+      if (demoView && req.method === "POST" && url.pathname === "/v1/demo/scenario") {
+        if (req.headers["content-type"]?.split(";")[0] !== "application/json") { reply(415, { error: "JSON required" }); return; }
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk);
+        let body: unknown;
+        try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+        catch { reply(400, { error: "Invalid JSON" }); return; }
+        const name = body && typeof body === "object" && "name" in body ? (body as { name: unknown }).name : null;
+        if (name === null) { database.clearActive(); reply(200, { scenario: null }); return; }
+        if (!isDemoScenario(name)) { reply(400, { error: "Unknown scenario" }); return; }
+        reply(200, { scenario: database.loadDemo(name, demoEvents(name)) }); return;
+      }
       if (req.method === "GET" && url.pathname === "/v1/map") { reply(200, database.map()); return; }
       if (req.method !== "POST" || !["/v1/events", "/v1/heartbeat"].includes(url.pathname)) { reply(404, { error: "Not found" }); return; }
       if (req.headers["content-type"]?.split(";")[0] !== "application/json") { reply(415, { error: "JSON required" }); return; }
@@ -69,7 +89,7 @@ export async function startDashboardBackend(options: { databasePath: string; tok
       lastSeenAt = Date.now();
       reply(200, { eventId: event.eventId }); // Acknowledge only after SQLite commits.
     } catch { if (!res.headersSent) reply(500, { error: "Could not store request" }); }
-  });
+  }
   server.requestTimeout = 5000;
   server.headersTimeout = 5000;
   server.setTimeout(5000, socket => socket.destroy());

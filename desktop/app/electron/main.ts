@@ -12,7 +12,8 @@ const rendererURL = pathToFileURL(rendererPath).href;
 const updateCheckIntervalMs = 4 * 60 * 60 * 1000;
 let window: BrowserWindow | null = null;
 let latestUpdate: UpdateStatus | null = null;
-const client = DashboardClient.fromEnvironment();
+const demoScenarios = !app.isPackaged;
+const client = DashboardClient.fromEnvironment({ demoScenarios });
 
 function trusted(event: IpcMainInvokeEvent): boolean {
   return !!window && event.sender === window.webContents &&
@@ -55,6 +56,7 @@ function createWindow() {
     backgroundColor: "#0a0a0a", title: "DrawBridge", autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
+      additionalArguments: demoScenarios ? ["--drawbridge-demo-scenarios"] : [],
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
       webviewTag: false,
     },
@@ -101,6 +103,12 @@ if (!app.requestSingleInstanceLock()) {
       trusted(event) ? client.readSettings() : { ok: false, error: "Untrusted dashboard request." });
     ipcMain.handle("dashboard:settings-write", (event, body: unknown) =>
       trusted(event) ? client.writeSettings(body as never) : { ok: false, error: "Untrusted dashboard request." });
+    if (demoScenarios) {
+      ipcMain.handle("dashboard:demo-scenario", (event, name: unknown) =>
+        trusted(event) && typeof name === "string" ? client.loadScenario(name) : { ok: false, error: "Untrusted dashboard request." });
+      ipcMain.handle("dashboard:demo-scenario-read", event =>
+        trusted(event) ? client.readScenario() : { ok: false, error: "Untrusted dashboard request." });
+    }
     ipcMain.handle("app:update-status", event => trusted(event) ? latestUpdate : null);
     ipcMain.handle("app:open-recall", (event, topic: unknown) => {
       if (!trusted(event)) return { ok: false, error: "Untrusted dashboard request." };

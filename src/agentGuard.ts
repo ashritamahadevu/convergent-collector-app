@@ -527,7 +527,8 @@ function observeDocument(
   }
 
   // The inline guard records the accepted text when it finishes this insertion.
-  if (isActive && bigSingle && !isUndoRedo(event)) {
+  // It does not run for a clean file, so a saved write stays on this path.
+  if (isActive && bigSingle && doc.isDirty && !isUndoRedo(event)) {
     return;
   }
 
@@ -539,6 +540,18 @@ function observeDocument(
     return;
   }
   if (!equivalentText(onDisk, current)) {
+    const added = previous === undefined ? "" : diffAddedText(previous, current);
+    // Autosave writes this buffer a moment later. Accepting it now makes that
+    // save look unchanged, so a large Copilot edit never raises a check.
+    if (
+      added.length >= threshold &&
+      !isUndoRedo(event) &&
+      !isIgnoredCodePath(fsPath)
+    ) {
+      pending.set(key, { fsPath, previous, current, snippet: added });
+      scheduleFlush();
+      return;
+    }
     noteAccepted(fsPath, current);
     return;
   }

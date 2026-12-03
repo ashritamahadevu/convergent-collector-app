@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type { DashboardBridge, UpdateStatus } from "./contract.js";
 
+const demoScenarios = process.argv.includes("--drawbridge-demo-scenarios");
 const bridge: DashboardBridge = {
   readHome: () => ipcRenderer.invoke("dashboard:home"),
   readProjects: () => ipcRenderer.invoke("dashboard:projects"),
@@ -12,6 +13,10 @@ const bridge: DashboardBridge = {
   readMap: () => ipcRenderer.invoke("dashboard:map"),
   readSettings: () => ipcRenderer.invoke("dashboard:settings"),
   writeSettings: event => ipcRenderer.invoke("dashboard:settings-write", event),
+  ...(demoScenarios ? {
+    loadScenario: (name: string) => ipcRenderer.invoke("dashboard:demo-scenario", name),
+    readScenario: () => ipcRenderer.invoke("dashboard:demo-scenario-read"),
+  } : {}),
   openRecall: topic => ipcRenderer.invoke("app:open-recall", topic),
   readUpdateStatus: () => ipcRenderer.invoke("app:update-status"),
   onUpdateStatus: listener => {

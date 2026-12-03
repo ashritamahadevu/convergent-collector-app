@@ -11,8 +11,22 @@ const date = (value: number | null) => {
   return Number.isNaN(d.getTime()) ? "Timestamp unavailable" : d.toLocaleString();
 };
 const score = (event: ReviewEvent) => event.score === null
-  ? "Not scored" : (event.score * 5).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "/5";
+  ? "Not scored" : Math.round(event.score * 100) + "%";
 
+const statusOf = (event: ReviewEvent) => {
+  if (event.score === null) return "Unscored";
+  const percent = event.score * 100;
+  if (percent >= 75) return "Strong";
+  if (percent >= 35) return "On track";
+  return "Needs review";
+};
+const weekStart = (value: number) => {
+  const date = new Date(value);
+  const monday = new Date(date);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return monday.getTime();
+};
 const shortDate = (value: number) => {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? "Unavailable" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -31,6 +45,8 @@ export default function HistoryScreen({ project, onProjectChange }: {
   const [statusError, setStatusError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [filter, setFilter] = useState<"all" | "week" | "review">("all");
+  const [query, setQuery] = useState("");
   const [projectsError, setProjectsError] = useState("");
   const requestNumber = useRef(0);
 
@@ -51,7 +67,7 @@ export default function HistoryScreen({ project, onProjectChange }: {
     }
     try {
       const [history, connection, list] = await Promise.all([
-        bridge.readHistory({ limit: pageSize, offset: nextOffset, projectId: project?.id }), bridge.readStatus(),
+        bridge.readHistory({ limit: 200, offset: 0, projectId: project?.id }), bridge.readStatus(),
         bridge.readProjects(),
       ]);
       if (request !== requestNumber.current) return;
@@ -82,15 +98,29 @@ export default function HistoryScreen({ project, onProjectChange }: {
     return () => { requestNumber.current++; };
   }, []);
 
+  const thisWeek = weekStart(Date.now());
+  const filtered = checks.filter(event => {
+    const words = (event.concepts.join(" ") + " " + (event.topic ?? "") + " " + (event.filePath ?? "")).toLowerCase();
+    if (query && !words.includes(query.trim().toLowerCase())) return false;
+    if (filter === "week") return weekStart(event.occurredAt) === thisWeek;
+    if (filter === "review") return statusOf(event) === "Needs review";
+    return true;
+  });
+  const visible = filtered.slice(offset, offset + pageSize);
+  const weeks = [0, 1, 2].map(back => {
+    const start = thisWeek - back * 7 * 86400000;
+    const rows = checks.filter(event => weekStart(event.occurredAt) === start && event.score !== null);
+    return { start, count: rows.length };
+  });
   const page = Math.floor(offset / pageSize) + 1;
   const pagination = <div className="history-page-controls">
     <button aria-label="First page" title="First page" disabled={loading || offset === 0}
-      onClick={() => void load(0)}>«</button>
+      onClick={() => setOffset(0)}>«</button>
     <button aria-label="Previous" title="Previous page" disabled={loading || offset === 0}
-      onClick={() => void load(Math.max(0, offset - pageSize))}>‹</button>
+      onClick={() => setOffset(Math.max(0, offset - pageSize))}>‹</button>
     <span aria-label={"Page " + page}>Page {page}</span>
-    <button aria-label="Next" title="Next page" disabled={loading || !!error || checks.length < pageSize}
-      onClick={() => void load(offset + pageSize)}>›</button>
+    <button aria-label="Next" title="Next page" disabled={loading || !!error || offset + pageSize >= filtered.length}
+      onClick={() => setOffset(offset + pageSize)}>›</button>
   </div>;
 
   return (
@@ -115,10 +145,23 @@ export default function HistoryScreen({ project, onProjectChange }: {
           </div>
         </header>
         {statusError && !error && <p className="live-hint">{statusError}</p>}
+        <div className="history-weeks">
+          {weeks.map((week, index) => <article key={week.start}>
+            <p>{index === 0 ? "This week" : index === 1 ? "Last week" : "The week before"}</p>
+            <strong>{week.count}</strong>
+            <span>{shortDate(week.start)} · completed</span>
+          </article>)}
+        </div>
         <h2 className="history-section-title">Checks</h2>
         <div className="live-history-tools">
           <div className="history-filter-controls">
-            <span className="history-all-pill">All checks</span>
+            {(["all", "week", "review"] as const).map(value => <button key={value} type="button"
+              className={filter === value ? "history-filter is-on" : "history-filter"}
+              onClick={() => { setFilter(value); setOffset(0); }}>
+              {value === "all" ? "All" : value === "week" ? "This week" : "Needs review"}
+            </button>)}
+            <input aria-label="Search checks" className="history-search" value={query}
+              placeholder="Search concept or topic" onChange={event => { setQuery(event.target.value); setOffset(0); }} />
             <label className="project-filter">
               <span className="history-project-label">Project</span>
               <select aria-label="Project" value={project?.id ?? ""} disabled={loading} onChange={e => {
@@ -140,7 +183,7 @@ export default function HistoryScreen({ project, onProjectChange }: {
             : error ? <div className="live-state live-error" role="alert">
                 <h2>Could not load History</h2><p>{error}</p>
               </div>
-            : checks.length === 0 ? <div className="live-state">
+            : visible.length === 0 ? <div className="live-state">
                 <h2>{offset === 0 ? "No learning checks yet" : "No more checks on this page"}</h2>
                 <p>{offset === 0
                   ? "Complete a check in VS Code, then choose Refresh."
@@ -148,7 +191,7 @@ export default function HistoryScreen({ project, onProjectChange }: {
               </div>
             : <table className="live-table">
                 <thead><tr><th scope="col">Checks</th><th scope="col">Concepts</th><th scope="col">Date</th><th scope="col">Score</th><th scope="col">Status</th></tr></thead>
-                <tbody>{checks.map(event => <Fragment key={event.eventId}>
+                <tbody>{visible.map(event => <Fragment key={event.eventId}>
                   <tr className="history-record">
                     <td>
                       <button className="history-check-toggle" aria-expanded={expandedId === event.eventId}
@@ -171,7 +214,7 @@ export default function HistoryScreen({ project, onProjectChange }: {
                         <strong>{score(event)}</strong>
                       </div>
                     </td>
-                    <td><span className={"live-outcome outcome-" + event.outcome}>{event.outcome}</span></td>
+                    <td><span className={"history-status status-" + statusOf(event).toLowerCase().replace(" ", "-")}>{statusOf(event)}</span></td>
                   </tr>
                   {expandedId === event.eventId && <tr className="history-detail-row" id={"details-" + event.eventId}>
                     <td colSpan={5}>

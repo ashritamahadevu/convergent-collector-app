@@ -1,3 +1,6 @@
+import { createRequire } from "node:module";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { registerPasteGuard } from "./pasteGuard";
 import { registerAgentGuard } from "./agentGuard";
@@ -345,6 +348,34 @@ export function activate(context: vscode.ExtensionContext): void {
   // Refresh the status bar whenever the bypass state changes.
   context.subscriptions.push(onStateChanged.event(() => updateStatusBar()));
   context.subscriptions.push(onStateChanged);
+  startInstalledDemo(context);
+}
+
+function demoMarker(context: vscode.ExtensionContext): string | undefined {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  if (!folder) {
+    return undefined;
+  }
+  const marker = path.join(folder.uri.fsPath, ".cg-demo");
+  return fs.existsSync(marker) ? marker : undefined;
+}
+
+function startInstalledDemo(context: vscode.ExtensionContext): void {
+  const marker = demoMarker(context);
+  if (process.env.CG_DEMO_SIGNIN === "1") {
+    void vscode.commands.executeCommand("workbench.action.chat.openInSidebar");
+    return;
+  }
+  if (process.env.CG_DEMO !== "1" && !marker) {
+    return;
+  }
+  if (marker) {
+    fs.rmSync(marker, { force: true });
+  }
+  const walk = createRequire(__filename)(path.join(context.extensionPath, "demo", "extension-walkthrough.cjs"));
+  void Promise.resolve(walk.run()).finally(() => {
+    void vscode.commands.executeCommand("workbench.action.closeWindow");
+  });
 }
 
 function updateStatusBar(): void {

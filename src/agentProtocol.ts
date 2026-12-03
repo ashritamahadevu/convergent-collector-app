@@ -211,7 +211,10 @@ export function shouldUseDiskFallback(input: {
   if (input.totalInserted < input.threshold) {
     return false;
   }
-  if (input.isActive) {
+  // A dirty insertion in the focused editor belongs to the inline guard.
+  // A saved write does not: the inline guard ignores a clean file, so this
+  // path has to raise the check or the edit lands with no popup.
+  if (input.isActive && input.isDirty) {
     return false;
   }
   return true;

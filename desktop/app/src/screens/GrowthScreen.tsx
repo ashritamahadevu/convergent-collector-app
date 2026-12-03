@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import BrandLogo from "../components/BrandLogo";
 import Toolbar from "../components/Toolbar";
 import type { GrowthPage } from "../../electron/contract";
+import { goblinSprites } from "../goblinSprites";
 
 const empty: GrowthPage = {
   days: null, totalChecks: 0, completedChecks: 0, bypassedChecks: 0,
@@ -26,7 +27,10 @@ export default function GrowthScreen() {
   const [weeksBack] = useState<6 | 12 | 0>(6);
   const [page, setPage] = useState<GrowthPage>(empty);
   const [goal, setGoal] = useState(80);
+  const [tab, setTab] = useState<"summary" | "topics">("summary");
+  const [topics, setTopics] = useState<{ concept: string; filePath: string | null; averageScore: number }[]>([]);
   const [error, setError] = useState("");
+  const [goblin, setGoblin] = useState(goblinSprites.peasant);
 
   useEffect(() => {
     const stored = Number(window.localStorage.getItem(GOAL_KEY));
@@ -42,6 +46,10 @@ export default function GrowthScreen() {
         if (!active) return;
         if (!result.ok) throw new Error(result.error);
         setPage(result.data);
+        const [home, rank] = await Promise.all([window.drawbridge.readHome(), window.drawbridge.readRank()]);
+        if (!active) return;
+        if (home.ok) setTopics(home.data.weakPoints);
+        if (rank.ok) setGoblin(goblinSprites[rank.data.stage]);
       } catch (e) {
         if (!active) return;
         setPage(empty);
@@ -83,6 +91,17 @@ export default function GrowthScreen() {
           <h1 id="growth-heading">Comprehension score by week</h1>
         </header>
         {error && <p className="live-hint" role="alert">{error}</p>}
+        <div className="growth-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "summary"} className={tab === "summary" ? "is-on" : ""} onClick={() => setTab("summary")}>Summary</button>
+          <button type="button" role="tab" aria-selected={tab === "topics"} className={tab === "topics" ? "is-on" : ""} onClick={() => setTab("topics")}>Topics</button>
+        </div>
+        {tab === "topics" ? <ul className="growth-topics">
+          {topics.length === 0 ? <li>No scored concepts yet.</li> : topics.map(point => <li key={point.concept}>
+            <strong>{point.concept}</strong>
+            <span>{point.filePath?.split(/[\\/]/).pop() ?? "No linked file"}</span>
+            <em>{Math.round(point.averageScore * 100)}%</em>
+          </li>)}
+        </ul> : <>
         <dl className="live-metrics growth-summary">
           <div><dt>This week’s score</dt><dd>{thisWeek === null ? "—" : Math.round(thisWeek) + "%"}</dd><dd className="growth-note">Average of scored checks</dd></div>
           <div><dt>Weekly goal</dt><dd>{goal}%</dd><dd className="growth-note">Set on Home</dd></div>
@@ -110,7 +129,7 @@ export default function GrowthScreen() {
                       </div>
                     ))}
                     {week.current && (
-                      <img className="score-goblin" alt="" src="./assets/home/goblin_sprite.png" style={{ bottom: (week.percent ?? 0) + "%" }} />
+                      <img className="score-goblin" alt="" src={goblin} style={{ bottom: (week.percent ?? 0) + "%" }} />
                     )}
                   </div>
                 ))}
@@ -121,6 +140,7 @@ export default function GrowthScreen() {
             </div>
           </div>
         </div>
+        </>}
       </section>
     </div>
   );

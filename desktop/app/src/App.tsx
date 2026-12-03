@@ -10,7 +10,7 @@ import MapAllScreen from "./screens/MapAllScreen";
 
 type Screen = "home" | "history" | "growth" | "map";
 type UpdateStatus = { phase: "downloading" | "ready" | "error"; version: string | null; message: string | null };
-type HomePanel = "home" | "projects" | "settings";
+type HomePanel = "home" | "projects";
 
 function UpdateBanner({ status, onRestart }: { status: UpdateStatus; onRestart: () => void }) {
   const name = status.version ? `DrawBridge ${status.version}` : "DrawBridge";
@@ -46,7 +46,10 @@ const toolbarOffsets: Record<Screen, number> = {
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [homePanel, setHomePanel] = useState<HomePanel>("home");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Pick<ProjectSummary, "id" | "name"> | null>(null);
+  const [scenario, setScenario] = useState("");
+  const [scenarioVersion, setScenarioVersion] = useState(0);
   const [toolbarMotion, setToolbarMotion] = useState({
     from: 0,
     to: 0,
@@ -62,6 +65,7 @@ export default function App() {
     if (!bridge) return;
     let active = true;
     void bridge.readUpdateStatus().then(status => { if (active && status) setUpdate(status); });
+    void bridge.readScenario?.().then(result => { if (active && result.ok) setScenario(result.data.scenario ?? ""); });
     const stop = bridge.onUpdateStatus(status => { if (active) setUpdate(status); });
     return () => { active = false; stop(); };
   }, []);
@@ -81,6 +85,7 @@ export default function App() {
 
   const navigateTo = useCallback(
     (destination: Screen) => {
+      setSettingsOpen(false);
       if (destination === "home") setHomePanel("home");
       if (destination === screen) return;
       const from = toolbarOffsets[screen];
@@ -114,22 +119,49 @@ export default function App() {
           } as CSSProperties
         }
       >
-        <div className="screen-transition" key={screen + (screen === "home" ? "-" + homePanel : "")}>
-          {screen === "home" ? homePanel === "projects" ? <ProjectsScreen
+        <div className="screen-transition" key={screen + "-" + scenarioVersion + (settingsOpen ? "-settings" : screen === "home" ? "-" + homePanel : "")}>
+          {settingsOpen ? <SettingsScreen onBack={() => setSettingsOpen(false)} /> : screen === "home" ? homePanel === "projects" ? <ProjectsScreen
             onOpenProject={project => { setSelectedProject(project); navigateTo("history"); }}
             onOpenHistory={() => { setSelectedProject(null); navigateTo("history"); }}
-          /> : homePanel === "settings" ? <SettingsScreen /> : <HomeScreen
-            onOpenProjects={() => setHomePanel("projects")}
-            onOpenSettings={() => setHomePanel("settings")}
-          /> : screen === "history" ? <HistoryScreen
+          /> : <HomeScreen onOpenProjects={() => setHomePanel("projects")} /> : screen === "history" ? <HistoryScreen
             key={selectedProject?.id ?? "all"}
             project={selectedProject}
             onProjectChange={setSelectedProject}
           /> : screen === "growth" ? <GrowthScreen /> : <MapAllScreen />}
         </div>
-        {screen === "home" && homePanel !== "home" && (
-          <button className="home-back-control" type="button" onClick={() => setHomePanel("home")}>Back</button>
-        )}
+        <div className="app-account">
+          {__DRAWBRIDGE_DEMO_SCENARIOS__ && window.drawbridge?.loadScenario && (
+          <label className="scenario-switch">
+            <span>Scenario</span>
+            <select aria-label="Simulated dataset" value={scenario} onChange={event => {
+              const name = event.target.value;
+              const loadScenario = window.drawbridge?.loadScenario;
+              setScenario(name);
+              if (!loadScenario) return;
+              void loadScenario(name).then(result => {
+                if (result.ok) setScenarioVersion(version => version + 1);
+              });
+            }}>
+              <option value="">Saved data</option>
+              <option value="fresh">Fresh · Peasant</option>
+              <option value="struggling">Struggling · Squire</option>
+              <option value="decay">Decay · Knight</option>
+              <option value="steady">Steady · Wizard</option>
+              <option value="strong">Strong · King</option>
+            </select>
+          </label>
+          )}
+          <button aria-label="Settings" className="home-gear" type="button" onClick={() => setSettingsOpen(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" d="M10.3 2.8h3.4l.4 2.1a6 6 0 0 1 1.6.9l2-1 2.4 2.4-1 2a6 6 0 0 1 .9 1.6l2.1.4v3.4l-2.1.4a6 6 0 0 1-.9 1.6l1 2-2.4 2.4-2-1a6 6 0 0 1-1.6.9l-.4 2.1h-3.4l-.4-2.1a6 6 0 0 1-1.6-.9l-2 1-2.4-2.4 1-2a6 6 0 0 1-.9-1.6l-2.1-.4V9.2l2.1-.4a6 6 0 0 1 .9-1.6l-1-2 2.4-2.4 2 1a6 6 0 0 1 1.6-.9l.4-2.1Z" />
+              <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          </button>
+          <div className="app-user">
+            <img alt="" src="./assets/home/e05a2.svg" />
+            <p><span>Welcome, </span><strong>user-31</strong></p>
+          </div>
+        </div>
         <nav aria-label="DrawBridge">
           {navItems.map((item) => (
             <button

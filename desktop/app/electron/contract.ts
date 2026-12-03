@@ -16,7 +16,7 @@ export type GrowthPage = {
   firstTry: { completedChecks: number; averageScoreOutOfFive: number | null };
   points: { eventId: string; timestamp: number; scoreOutOfFive: number }[];
 };
-export type MapFile = { path: string; status: UnderstandStatus; score: number; core: boolean; concept?: string };
+export type MapFile = { path: string; status: UnderstandStatus; score: number; core: boolean; concept?: string; topic?: string };
 export type MapEdge = { fromPath: string; toPath: string; kind: string };
 export type MapPage = { files: MapFile[]; edges: MapEdge[] };
 
@@ -46,6 +46,8 @@ export interface DashboardBridge {
   readMap(): Promise<Result<MapPage>>;
   readSettings(): Promise<Result<{ settings: SettingsEvent | null }>>;
   writeSettings(event: unknown): Promise<Result<{ eventId: string }>>;
+  loadScenario?(name: string): Promise<Result<{ scenario: string | null }>>;
+  readScenario?(): Promise<Result<{ scenario: string | null }>>;
   openRecall(topic: string): Promise<Result<null>>;
   readUpdateStatus(): Promise<UpdateStatus | null>;
   onUpdateStatus(listener: (status: UpdateStatus) => void): () => void;

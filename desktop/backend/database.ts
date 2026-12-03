@@ -15,11 +15,18 @@ import type { HomeSummary, ProjectSummary, WeakPoint } from "../../src/dashboard
 import { fileUnderstanding } from "../../src/memory/understanding";
 import { settleRank, weekKey, rankStats, type RankSnapshot, type RankStage } from "../../src/dashboard/rank";
 import type { ConceptMastery, FileKnowledge, RecallCard } from "../../src/types";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 // node:sqlite is deliberately confined to the desktop backend (Node >=22.13).
-interface Statement { run(...args: (string | number | null)[]): unknown; all(...args: (string | number)[]): Record<string, unknown>[]; get(...args: (string | number)[]): Record<string, unknown> | undefined }
+interface Statement { run(...args: (string | number | null)[]): unknown; all(...args: (string | number | null)[]): Record<string, unknown>[]; get(...args: (string | number | null)[]): Record<string, unknown> | undefined }
 interface Database { exec(sql: string): void; prepare(sql: string): Statement; close(): void }
 const { DatabaseSync } = require("node:sqlite") as { DatabaseSync: new (file: string) => Database };
+const demoView = new AsyncLocalStorage<boolean>();
+
+/** A request sees simulated data only when the caller explicitly opts in. */
+export function withDemoView<T>(enabled: boolean, action: () => T): T {
+  return demoView.run(enabled, action);
+}
 
 export class DashboardDatabase {
   private db: Database;
@@ -55,6 +62,7 @@ export class DashboardDatabase {
       CREATE TABLE IF NOT EXISTS rank_state (
         id TEXT PRIMARY KEY, stage TEXT NOT NULL, week TEXT NOT NULL,
         missed_json TEXT NOT NULL, stats_json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS demo_active (id INTEGER PRIMARY KEY CHECK (id=1), name TEXT NOT NULL);
       PRAGMA user_version=4;`);
   }
 
@@ -126,22 +134,25 @@ export class DashboardDatabase {
   }
 
   history(limit = 50, offset = 0, projectId?: string): ReviewEvent[] {
-    if (projectId !== undefined) {
-      return this.db.prepare("SELECT event_json FROM review_events WHERE json_extract(event_json, '$.project.id')=? ORDER BY occurred_at DESC, event_id DESC LIMIT ? OFFSET ?")
-        .all(projectId, limit, offset).map(r => JSON.parse(r.event_json as string));
-    }
-    return this.db.prepare("SELECT event_json FROM review_events ORDER BY occurred_at DESC, event_id DESC LIMIT ? OFFSET ?")
-      .all(limit, offset).map(r => JSON.parse(r.event_json as string));
+    const scope = this.reviewScope("json_extract(event_json, '$.installationId')");
+    return this.db.prepare(`SELECT event_json FROM review_events
+      WHERE ${scope.sql}
+      AND (? IS NULL OR json_extract(event_json, '$.project.id')=?)
+      ORDER BY occurred_at DESC, event_id DESC LIMIT ? OFFSET ?`)
+      .all(...scope.args, projectId ?? null, projectId ?? null, limit, offset)
+      .map(r => JSON.parse(r.event_json as string));
   }
 
   /** Aggregate every saved review, independently of History pagination. */
   projects(): ProjectSummary[] {
+    const scope = this.reviewScope("json_extract(event_json, '$.installationId')");
     const rows = this.db.prepare(`WITH reviews AS (
       SELECT event_id, occurred_at,
         json_extract(event_json, '$.project.id') AS project_id,
         json_extract(event_json, '$.project.name') AS project_name,
         json_extract(event_json, '$.score') AS score
       FROM review_events
+      WHERE ${scope.sql}
     ), latest AS (
       SELECT project_id, project_name,
         ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY occurred_at DESC, event_id DESC) AS position
@@ -151,7 +162,7 @@ export class DashboardDatabase {
       COUNT(*) AS total, COUNT(r.score) AS scored, AVG(r.score) * 5 AS average
     FROM reviews r JOIN latest l ON r.project_id=l.project_id AND l.position=1
     GROUP BY r.project_id, l.project_name
-    ORDER BY last_activity DESC, r.project_id ASC`).all();
+    ORDER BY last_activity DESC, r.project_id ASC`).all(...scope.args);
     return rows.map(row => ({
       id: String(row.project_id), name: String(row.project_name),
       lastActivityAt: Number(row.last_activity), totalChecks: Number(row.total),
@@ -162,8 +173,11 @@ export class DashboardDatabase {
 
   growth(days: 7 | 30 | null, now = Date.now()) {
     const since = days === null ? 0 : now - days * 86400000;
-    const events: ReviewEvent[] = this.db.prepare("SELECT event_json FROM review_events WHERE occurred_at>=? AND occurred_at<=? ORDER BY occurred_at")
-      .all(since, now).map(r => JSON.parse(r.event_json as string));
+    const scope = this.reviewScope("json_extract(event_json, '$.installationId')");
+    const events: ReviewEvent[] = this.db.prepare(`SELECT event_json FROM review_events
+      WHERE occurred_at>=? AND occurred_at<=? AND ${scope.sql}
+      ORDER BY occurred_at`)
+      .all(since, now, ...scope.args).map(r => JSON.parse(r.event_json as string));
     const summarize = (rows: ReviewEvent[]) => {
       const scored = rows.filter(e => e.score !== null);
       return {
@@ -180,7 +194,7 @@ export class DashboardDatabase {
   }
 
   home(): HomeSummary {
-    // DISTINCT prevents duplicate tags on a question from counting twice.
+    const scope = this.reviewScope("json_extract(r.event_json, '$.installationId')");
     const rows = this.db.prepare(`WITH evidence AS (
       SELECT DISTINCT r.event_id, r.occurred_at, tag.value AS concept,
         json_extract(r.event_json, '$.score') AS score,
@@ -190,6 +204,7 @@ export class DashboardDatabase {
       FROM review_events r, json_each(r.event_json, '$.concepts') tag
       WHERE json_extract(r.event_json, '$.score') IS NOT NULL
         AND tag.type='text' AND trim(tag.value)<>''
+        AND ${scope.sql}
     ), representative AS (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY concept
         ORDER BY (file_path IS NULL) ASC, occurred_at DESC, event_id DESC) AS position
@@ -199,7 +214,7 @@ export class DashboardDatabase {
     )
     SELECT a.concept, a.average, a.samples, r.file_path, r.project_id, r.project_name
     FROM averages a JOIN representative r ON r.concept=a.concept AND r.position=1
-    ORDER BY a.average ASC, a.samples DESC, a.concept ASC LIMIT 3`).all();
+    ORDER BY a.average ASC, a.samples DESC, a.concept ASC LIMIT 3`).all(...scope.args);
     const weakPoints: WeakPoint[] = rows.map(row => ({
       concept: String(row.concept), averageScore: Number(row.average), scoredChecks: Number(row.samples),
       filePath: row.file_path === null ? null : String(row.file_path),
@@ -215,17 +230,46 @@ export class DashboardDatabase {
   }
   files(): unknown[] { return this.rows("file_knowledge"); }
   edges(): { fromPath: string; toPath: string; kind: string }[] {
-    return this.db.prepare("SELECT from_path, to_path, kind FROM file_edges ORDER BY from_path, to_path").all()
+    const scope = this.reviewScope("installation_id");
+    return this.db.prepare(`SELECT from_path, to_path, kind FROM file_edges
+      WHERE ${scope.sql} ORDER BY from_path, to_path`).all(...scope.args)
       .map(row => ({ fromPath: String(row.from_path), toPath: String(row.to_path), kind: String(row.kind) }));
   }
+  settings(): unknown | null {
+    const scope = this.reviewScope("installation_id");
+    const row = this.db.prepare(`SELECT event_json FROM settings
+      WHERE ${scope.sql} ORDER BY updated_at DESC LIMIT 1`).get(...scope.args);
+    return row ? JSON.parse(row.event_json as string) : null;
+  }
   profile(): unknown | null {
-    const row = this.db.prepare("SELECT event_json FROM profiles LIMIT 1").get();
+    const scope = this.reviewScope("installation_id");
+    const row = this.db.prepare(`SELECT event_json FROM profiles
+      WHERE ${scope.sql} LIMIT 1`).get(...scope.args);
     return row ? JSON.parse(row.event_json as string) : null;
   }
   prepSets(): unknown[] { return this.rows("prep_sets"); }
-  settings(): unknown | null {
-    const row = this.db.prepare("SELECT event_json FROM settings LIMIT 1").get();
-    return row ? JSON.parse(row.event_json as string) : null;
+
+  activeScenario(): string | null {
+    const row = this.db.prepare("SELECT name FROM demo_active WHERE id=1").get();
+    return row ? String(row.name) : null;
+  }
+
+  loadDemo(name: string, events: DashboardEvent[]): string {
+    this.db.exec(`DELETE FROM review_events WHERE json_extract(event_json, '$.installationId') LIKE 'demo-%';
+      DELETE FROM concept_mastery WHERE installation_id LIKE 'demo-%';
+      DELETE FROM recall_cards WHERE installation_id LIKE 'demo-%';
+      DELETE FROM file_knowledge WHERE installation_id LIKE 'demo-%';
+      DELETE FROM file_edges WHERE installation_id LIKE 'demo-%';
+      DELETE FROM profiles WHERE installation_id LIKE 'demo-%';
+      DELETE FROM settings WHERE installation_id LIKE 'demo-%';
+      DELETE FROM rank_state;`);
+    for (const event of events) this.insert(event);
+    this.db.prepare("INSERT INTO demo_active (id, name) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name").run(name);
+    return name;
+  }
+
+  clearActive(): void {
+    this.db.prepare("DELETE FROM demo_active").run();
   }
 
   rank(now = Date.now()) {
@@ -258,10 +302,11 @@ export class DashboardDatabase {
   }
 
   map(now = Date.now()) {
-    const stored = this.files() as (FileKnowledge & { concepts?: string[] })[];
+    const stored = this.files() as (FileKnowledge & { concepts?: string[]; topic?: string })[];
     const conceptOf = new Map(stored.map((file) => [file.path, file.concepts?.[0] ?? ""]));
+    const topicOf = new Map(stored.map((file) => [file.path, file.topic ?? ""]));
     const files = fileUnderstanding(stored, this.mastery() as ConceptMastery[], this.recall() as RecallCard[], now)
-      .map((file) => ({ ...file, concept: conceptOf.get(file.path) ?? "" }));
+      .map((file) => ({ ...file, concept: conceptOf.get(file.path) ?? "", topic: topicOf.get(file.path) ?? "" }));
     return { files, edges: this.edges() };
   }
 
@@ -293,8 +338,22 @@ export class DashboardDatabase {
     return [...groups.entries()].map(([groupId, group]) => ({ groupId, ...group }));
   }
 
+  private activeInstall(): string | null {
+    if (demoView.getStore() !== true) return null;
+    const name = this.activeScenario();
+    return name ? "demo-" + name : null;
+  }
+
+  private reviewScope(expr: string): { sql: string; args: (string | null)[] } {
+    const install = this.activeInstall();
+    if (install) return { sql: `${expr}=?`, args: [install] };
+    return { sql: `(${expr} IS NULL OR ${expr} NOT LIKE 'demo-%')`, args: [] };
+  }
+
   private rows(table: string): unknown[] {
-    return this.db.prepare(`SELECT event_json FROM ${table}`).all().map(row => JSON.parse(row.event_json as string));
+    const scope = this.reviewScope("installation_id");
+    return this.db.prepare(`SELECT event_json FROM ${table} WHERE ${scope.sql}`).all(...scope.args)
+      .map(row => JSON.parse(row.event_json as string));
   }
 
   get lastReceivedAt(): number | null {

@@ -17,7 +17,10 @@ async function main() {
   }
   const port = Number(process.env.DRAWBRIDGE_PORT ?? 43821);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid DRAWBRIDGE_PORT");
-  const backend = await startDashboardBackend({ databasePath: path.join(directory, "dashboard.sqlite"), token, port });
+  const backend = await startDashboardBackend({
+    databasePath: path.join(directory, "dashboard.sqlite"), token, port,
+    demoScenarios: process.env.DRAWBRIDGE_DEMO_SCENARIOS === "1",
+  });
   console.log("Dashboard backend: " + backend.endpoint);
   console.log("Pairing token file: " + tokenPath);
   console.log("Run 'Comprehension Guard: Connect Desktop Dashboard' in VS Code and select that file.");

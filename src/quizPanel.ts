@@ -66,6 +66,8 @@ interface MediaUris {
   dotFull3:      string;
   logo:          string;
   goblinWalk:    string;
+  bridgeLeft:    string;
+  bridgeRight:   string;
   dot1:          string;
   dot2a:         string;
   dot2b:         string;
@@ -156,6 +158,30 @@ function getWebviewHtml(
       margin: 8px 0 4px;
       padding-bottom: 44px;
     }
+    .bridge-bypass {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 22px;
+      align-self: center;
+      margin: 4px 0 2px;
+      padding: 6px 12px;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+    .bridge-half {
+      display: block;
+      transition: transform 280ms ease;
+    }
+    .bridge-half img {
+      display: block;
+      width: 56px;
+      height: auto;
+      image-rendering: pixelated;
+    }
+    .bridge-bypass.is-closing .bridge-half-left { transform: translateX(16px); }
+    .bridge-bypass.is-closing .bridge-half-right { transform: translateX(-16px); }
     .goblin-btn {
       position: relative;
       display: grid;
@@ -382,7 +408,7 @@ function getWebviewHtml(
       align-items: center;
       margin-inline: auto;
     }
-    .result-upper-arrow, .result-lower-arrow {
+    .result-lower-arrow {
       display: grid;
       width: 72px;
       height: 27px;
@@ -390,39 +416,6 @@ function getWebviewHtml(
       background: transparent;
       border: none;
       cursor: pointer;
-    }
-    .result-bypass-control {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-    }
-    .result-bypass-control:disabled { cursor: default; opacity: 1; }
-    .result-upper-arrow img {
-      transform: rotate(180deg);
-      transition: transform 220ms cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .result-hint {
-      display: grid;
-      width: 200px;
-      height: 30px;
-      margin-top: 16px;
-      place-items: center;
-      border-radius: 30px;
-      background: #74ab7b;
-      color: #2b2b2b;
-      font-size: 12px;
-      letter-spacing: 0.02em;
-      transition: color 180ms ease, background-color 180ms ease, transform 220ms cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .result-bypass-control:not(:disabled):hover .result-upper-arrow img {
-      transform: translateY(-4px) rotate(180deg);
-    }
-    .result-bypass-control:not(:disabled):hover .result-hint {
-      background: #cbe6cf;
-      transform: translateY(-2px);
     }
     .drawgoblin-troll.result-troll {
       display: block;
@@ -893,6 +886,15 @@ function getWebviewHtml(
       <div class="progress-dots" id="progress-dots" aria-hidden="true"></div>
     </header>
 
+    <button type="button" class="bridge-bypass" id="bypass-btn" aria-label="Drop the bridge">
+      <span class="bridge-half bridge-half-left">
+        <img src="${uris.bridgeLeft}" alt="" aria-hidden="true">
+      </span>
+      <span class="bridge-half bridge-half-right">
+        <img src="${uris.bridgeRight}" alt="" aria-hidden="true">
+      </span>
+    </button>
+
     <div class="goblin-area">
       <button type="button" class="goblin-btn" id="explain-btn"
               aria-label="Show explanation and skip this question" disabled>
@@ -934,13 +936,7 @@ function getWebviewHtml(
 
   <!-- ── Screen 4: Result — Incorrect ──────────────────────────────────── -->
   <div class="screen hidden" id="screen-result-incorrect">
-    <div class="result-stack" id="result-incorrect-stack" style="transform: translateY(17px)">
-      <button type="button" class="result-bypass-control" id="bypass-btn">
-        <span class="result-upper-arrow">
-          <img src="${uris.arrowUp}" width="55" height="27" alt="" aria-hidden="true">
-        </span>
-        <span class="result-hint">Drop the bridge</span>
-      </button>
+    <div class="result-stack" id="result-incorrect-stack">
       <img class="drawgoblin-troll result-troll wrong-reveal" id="goblin-wrong-img"
            src="${uris.goblinWrong}" width="140" height="114" alt="" aria-hidden="true">
       <div class="result-message bubble-incorrect" id="bubble-incorrect" aria-live="polite">
@@ -1027,6 +1023,7 @@ function getWebviewHtml(
   ];
 
   function showScreen(id) {
+    if (id === "screen-question") resetBridge();
     for (var i = 0; i < SCREEN_IDS.length; i++) {
       var el = document.getElementById(SCREEN_IDS[i]);
       if (!el) continue;
@@ -1286,8 +1283,31 @@ function getWebviewHtml(
     }
   });
 
-  bypassBtn.addEventListener("click", function () {
+  var bridgeClosing = false;
+  function resetBridge() {
+    bridgeClosing = false;
+    bypassBtn.classList.remove("is-closing");
+    bypassBtn.classList.remove("is-sent");
+  }
+  function beginCloseBridge() {
+    if (bridgeClosing || bypassBtn.classList.contains("is-sent")) return;
+    bridgeClosing = true;
+    bypassBtn.classList.add("is-closing");
+  }
+  bypassBtn.addEventListener("mouseenter", beginCloseBridge);
+  bypassBtn.addEventListener("mouseleave", function () {
+    if (!bypassBtn.classList.contains("is-sent")) resetBridge();
+  });
+  bypassBtn.addEventListener("transitionend", function (e) {
+    if (!bypassBtn.classList.contains("is-closing") || bypassBtn.classList.contains("is-sent")) return;
+    if (!e.target || !e.target.classList || !e.target.classList.contains("bridge-half-left")) return;
+    bypassBtn.classList.add("is-sent");
     vscode.postMessage({ type: "bypass" });
+  });
+  bypassBtn.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    beginCloseBridge();
   });
 
   tryAgainBtn.addEventListener("click", function () {
@@ -1443,6 +1463,8 @@ export function createQuizPanel(
     dotFull3:      makeUri("a365e.svg"),
     logo:          makeUri("drawbridge-logo.png"),
     goblinWalk:    makeUri("goblin_walk_circle.gif"),
+    bridgeLeft:    makeUri("bridge-open-left.png"),
+    bridgeRight:   makeUri("bridge-open-right.png"),
     dot1:          makeUri("e0bf4.svg"),
     dot2a:         makeUri("12289.svg"),
     dot2b:         makeUri("9e436.svg"),

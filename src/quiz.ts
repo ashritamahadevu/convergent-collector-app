@@ -24,6 +24,11 @@ import { newDashboardCheckId } from "./dashboard/service";
 
 let missingApiKeyHintShown = false;
 
+function noteDemoQuestion(question: GeneratedQuestion): void {
+  if (process.env.CG_DEMO !== "1") return;
+  (globalThis as { __cgDemoQuestion?: GeneratedQuestion }).__cgDemoQuestion = question;
+}
+
 /** Long enough to see the correct-answer screen, short enough that the code is not held. */
 const PASS_HOLD_MS = 400;
 
@@ -161,6 +166,7 @@ async function runComprehensionGateBody(
   }
 
   let question = raced.question;
+  noteDemoQuestion(question);
   view.showQuestion(question);
   const debug = question.kind === "debug"
     ? await beginDebug(meta, snippet, question.buggyCode ?? "")

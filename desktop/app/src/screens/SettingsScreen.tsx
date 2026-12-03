@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import BrandLogo from "../components/BrandLogo";
 import Toolbar from "../components/Toolbar";
 import type { SettingsEvent } from "../../../../src/dashboard/protocol";
+import { cleanGoblinName, defaultGoblinName, GOBLIN_NAME_KEY, readGoblinName } from "../goblinName";
 
 const fields: { key: keyof SettingsEvent; label: string; kind: "boolean" | "number" | "text" | "choice"; choices?: string[] }[] = [
   { key: "enabled", label: "Checks enabled", kind: "boolean" },
@@ -23,11 +24,13 @@ const fields: { key: keyof SettingsEvent; label: string; kind: "boolean" | "numb
   { key: "interviewDate", label: "Interview date", kind: "text" },
 ];
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [current, setCurrent] = useState<SettingsEvent | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [goblinName, setGoblinName] = useState(readGoblinName);
+  const [goblinMessage, setGoblinMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -72,11 +75,27 @@ export default function SettingsScreen() {
       <BrandLogo className="absolute top-[45px] left-[184px] h-[70px] w-[190px] object-contain" />
       <section className="live-panel" aria-labelledby="settings-heading">
         <header className="live-panel-heading">
+          <button className="settings-back" type="button" onClick={onBack}>Back</button>
           <h1 id="settings-heading">Settings</h1>
-          <p>These are the shared student settings. API keys stay in VS Code.</p>
+          <p>The goblin name stays on this computer. The fields below are the shared student settings. API keys stay in VS Code.</p>
         </header>
+        <form className="live-settings-form goblin-name-form" onSubmit={(event) => {
+          event.preventDefault();
+          const next = cleanGoblinName(goblinName) || defaultGoblinName;
+          window.localStorage.setItem(GOBLIN_NAME_KEY, next);
+          setGoblinName(next);
+          setGoblinMessage("Goblin name saved.");
+        }}>
+          <label>
+            <span>Goblin name</span>
+            <input aria-label="Goblin name" maxLength={24} value={goblinName}
+              onChange={(event) => { setGoblinName(event.target.value.slice(0, 24)); setGoblinMessage(""); }} />
+          </label>
+          <button className="live-button live-primary" type="submit">Save name</button>
+          {goblinMessage && <p className="live-hint">{goblinMessage}</p>}
+        </form>
         {error && <p className="live-hint" role="alert">{error}</p>}
-        {!current && !error && <p className="live-hint">Connect the extension and turn on desktop sync before editing settings here.</p>}
+        {!current && !error && <p className="live-hint">Connect the extension and turn on desktop sync before editing the shared settings below.</p>}
         {current && (
           <form className="live-settings-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
             {fields.map((field) => (

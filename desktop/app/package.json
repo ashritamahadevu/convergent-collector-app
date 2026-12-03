@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit && tsc -p tsconfig.electron.json && vite build && node scripts/build-electron.mjs",
-    "start": "npm run build && electron .",
+    "start": "tsc --noEmit && tsc -p tsconfig.electron.json && vite build --mode testing && node scripts/build-electron.mjs && electron .",
     "dist": "npm run build && electron-builder --win",
     "test": "node scripts/test-client.mjs",
     "test:smoke": "node scripts/smoke.mjs"

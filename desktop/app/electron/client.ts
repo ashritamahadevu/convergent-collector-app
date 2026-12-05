@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { isRelativePath, isReviewEvent, isSettingsEvent } from "../../../src/dashboard/protocol.js";
 import { isProjectId, isProjectSummary } from "../../../src/dashboard/views.js";
-import type { ConnectionStatus, DueCard, GrowthPage, HistoryPage, HistoryQuery, HomeSummary, MapPage, ProjectsPage, RankReport, Result } from "./contract.js";
+import type { ConnectionStatus, DueCard, GrowthPage, HistoryPage, HistoryQuery, HomeSummary, InterviewPrep, InterviewSummary, InterviewView, MapPage, ProjectsPage, RankReport, Result } from "./contract.js";
 import type { SettingsEvent } from "../../../src/dashboard/protocol.js";
 
 export function validPagination(value: unknown): value is HistoryQuery {
@@ -15,6 +15,15 @@ export function validPagination(value: unknown): value is HistoryQuery {
 }
 
 const timestamp = (v: unknown) => v === null || (Number.isSafeInteger(v) && (v as number) >= 0);
+
+function isInterviewView(value: unknown, id?: string): value is { interview: InterviewView } {
+  const interview = (value as { interview?: InterviewView } | null)?.interview;
+  if (!interview || typeof interview.id !== "string" || (id !== undefined && interview.id !== id)) return false;
+  if (!Array.isArray(interview.stages) || !Array.isArray(interview.concepts)) return false;
+  if (interview.pending !== null && (typeof interview.pending?.question !== "string" || typeof interview.pending.title !== "string")) return false;
+  return interview.stages.every((stage) => typeof stage?.title === "string" && Array.isArray(stage.turns) &&
+    (stage.feedback === null || typeof stage.feedback?.summary === "string"));
+}
 
 /** Talks to the standalone backend. That process remains the sole SQLite and token owner. */
 export class DashboardClient {
@@ -28,7 +37,7 @@ export class DashboardClient {
     });
   }
 
-  private async request<T>(route: string, validate: (v: unknown) => v is T, body?: unknown): Promise<Result<T>> {
+  private async request<T>(route: string, validate: (v: unknown) => v is T, body?: unknown, timeoutMs = 5000): Promise<Result<T>> {
     if (!Number.isInteger(this.settings.port) || this.settings.port < 1 || this.settings.port > 65535) {
       return { ok: false, error: "Invalid DRAWBRIDGE_PORT. Use the same port as the standalone backend, then restart the desktop app." };
     }
@@ -48,7 +57,7 @@ export class DashboardClient {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         redirect: "error",
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.status === 401 || response.status === 403) {
         return { ok: false, error: "Pairing was rejected. Check that both terminals use the same DRAWBRIDGE_DATA_DIR and DRAWBRIDGE_PORT. The existing token has not been changed." };
@@ -170,6 +179,37 @@ export class DashboardClient {
       const page = v as { scenario?: unknown } | null;
       return !!page && page.scenario === (name || null);
     }, { name: name || null });
+  }
+
+  readInterviewPrep(projectId: string): Promise<Result<{ prep: InterviewPrep }>> {
+    if (!isProjectId(projectId)) return Promise.resolve({ ok: false, error: "That project cannot be opened." });
+    return this.request("/v1/interview/prep?projectId=" + encodeURIComponent(projectId), (v): v is { prep: InterviewPrep } => {
+      const page = v as { prep?: InterviewPrep } | null;
+      return !!page?.prep && page.prep.projectId === projectId && Array.isArray(page.prep.files) && Array.isArray(page.prep.focus);
+    });
+  }
+
+  readInterviews(): Promise<Result<{ interviews: InterviewSummary[] }>> {
+    return this.request("/v1/interviews", (v): v is { interviews: InterviewSummary[] } => {
+      const page = v as { interviews?: InterviewSummary[] } | null;
+      return !!page && Array.isArray(page.interviews) && page.interviews.every((item) =>
+        typeof item?.id === "string" && typeof item.projectName === "string" && Array.isArray(item.concepts) &&
+        (item.status === "active" || item.status === "complete"));
+    });
+  }
+
+  readInterview(id: string): Promise<Result<{ interview: InterviewView }>> {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return Promise.resolve({ ok: false, error: "That interview cannot be opened." });
+    return this.request("/v1/interviews/" + id, (v): v is { interview: InterviewView } => isInterviewView(v, id));
+  }
+
+  startInterview(body: { projectId: string; concepts: string[]; minutes: 10 | 20 | 30; role: "internship" | "new-grad" }): Promise<Result<{ interview: InterviewView }>> {
+    return this.request("/v1/interviews", (v): v is { interview: InterviewView } => isInterviewView(v), body, 120000);
+  }
+
+  answerInterview(id: string, answer: string): Promise<Result<{ interview: InterviewView }>> {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return Promise.resolve({ ok: false, error: "That interview cannot be opened." });
+    return this.request("/v1/interviews/" + id + "/answer", (v): v is { interview: InterviewView } => isInterviewView(v, id), { answer }, 120000);
   }
 
   writeSettings(event: unknown): Promise<Result<{ eventId: string }>> {

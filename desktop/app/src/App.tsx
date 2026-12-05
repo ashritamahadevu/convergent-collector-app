@@ -7,8 +7,9 @@ import HomeScreen from "./screens/HomeScreen";
 import SettingsScreen from "./screens/SettingsScreen";
 import type { ProjectSummary } from "../electron/contract";
 import MapAllScreen from "./screens/MapAllScreen";
+import InterviewScreen from "./screens/InterviewScreen";
 
-type Screen = "home" | "history" | "growth" | "map";
+type Screen = "home" | "history" | "growth" | "map" | "interview";
 type UpdateStatus = { phase: "downloading" | "ready" | "error"; version: string | null; message: string | null };
 type HomePanel = "home" | "projects";
 
@@ -88,6 +89,11 @@ export default function App() {
       setSettingsOpen(false);
       if (destination === "home") setHomePanel("home");
       if (destination === screen) return;
+      if (destination === "interview" || screen === "interview") {
+        setToolbarMotion((motion) => ({ ...motion, active: false }));
+        showScreen(destination);
+        return;
+      }
       const from = toolbarOffsets[screen];
       const to = toolbarOffsets[destination];
       setToolbarMotion({
@@ -127,7 +133,7 @@ export default function App() {
             key={selectedProject?.id ?? "all"}
             project={selectedProject}
             onProjectChange={setSelectedProject}
-          /> : screen === "growth" ? <GrowthScreen /> : <MapAllScreen />}
+          /> : screen === "growth" ? <GrowthScreen /> : screen === "interview" ? <InterviewScreen /> : <MapAllScreen />}
         </div>
         <div className="app-account">
           {__DRAWBRIDGE_DEMO_SCENARIOS__ && window.drawbridge?.loadScenario && (
@@ -151,6 +157,7 @@ export default function App() {
             </select>
           </label>
           )}
+          <button className="live-button" aria-current={screen === "interview" ? "page" : undefined} type="button" onClick={() => navigateTo("interview")}>Interview</button>
           <button aria-label="Settings" className="home-gear" type="button" onClick={() => setSettingsOpen(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" d="M10.3 2.8h3.4l.4 2.1a6 6 0 0 1 1.6.9l2-1 2.4 2.4-1 2a6 6 0 0 1 .9 1.6l2.1.4v3.4l-2.1.4a6 6 0 0 1-.9 1.6l1 2-2.4 2.4-2-1a6 6 0 0 1-1.6.9l-.4 2.1h-3.4l-.4-2.1a6 6 0 0 1-1.6-.9l-2 1-2.4-2.4 1-2a6 6 0 0 1-.9-1.6l-2.1-.4V9.2l2.1-.4a6 6 0 0 1 .9-1.6l-1-2 2.4-2.4 2 1a6 6 0 0 1 1.6-.9l.4-2.1Z" />

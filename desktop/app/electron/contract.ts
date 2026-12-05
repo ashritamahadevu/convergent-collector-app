@@ -35,6 +35,27 @@ export type UpdateStatus = {
   version: string | null;
   message: string | null;
 };
+export type InterviewRole = "internship" | "new-grad";
+export type InterviewFeedback = {
+  accuracy: string; depth: string; tradeoffs: string; clarity: string;
+  summary: string; better: string; score: number;
+};
+export type InterviewView = {
+  id: string; projectId: string; projectName: string; role: InterviewRole;
+  minutes: 10 | 20 | 30; concepts: string[]; startedAt: number; endsAt: number;
+  status: "active" | "complete"; index: number; total: number; modelNote: string | null;
+  pending: { title: string; question: string; followUp: boolean } | null;
+  stages: { title: string; concepts: string[]; turns: { question: string; answer: string }[]; feedback: InterviewFeedback | null }[];
+};
+export type InterviewSummary = {
+  id: string; projectId: string; projectName: string; concepts: string[];
+  startedAt: number; status: "active" | "complete"; minutes: number; score: number | null;
+};
+export type InterviewPrep = {
+  projectId: string; projectName: string; interviewDate: string;
+  files: { path: string; core: boolean; aiWritten: boolean; concepts: string[]; topic: string }[];
+  focus: { concept: string; detail: string }[];
+};
 export interface DashboardBridge {
   readHome(): Promise<Result<HomeSummary>>;
   readHistory(query: HistoryQuery): Promise<Result<HistoryPage>>;
@@ -44,6 +65,11 @@ export interface DashboardBridge {
   readDue(): Promise<Result<{ cards: DueCard[] }>>;
   readGrowth(days: "7" | "30" | "all"): Promise<Result<GrowthPage>>;
   readMap(): Promise<Result<MapPage>>;
+  readInterviewPrep(projectId: string): Promise<Result<{ prep: InterviewPrep }>>;
+  readInterviews(): Promise<Result<{ interviews: InterviewSummary[] }>>;
+  readInterview(id: string): Promise<Result<{ interview: InterviewView }>>;
+  startInterview(body: { projectId: string; concepts: string[]; minutes: 10 | 20 | 30; role: InterviewRole }): Promise<Result<{ interview: InterviewView }>>;
+  answerInterview(id: string, answer: string): Promise<Result<{ interview: InterviewView }>>;
   readSettings(): Promise<Result<{ settings: SettingsEvent | null }>>;
   writeSettings(event: unknown): Promise<Result<{ eventId: string }>>;
   loadScenario?(name: string): Promise<Result<{ scenario: string | null }>>;

@@ -1344,3 +1344,12 @@
 .growth-topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .growth-topics li { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; border: 1px solid rgba(189,219,193,.25); border-radius: 16px; padding: 14px 16px; color: #d5e6d8; }
 .score-grid { display: flex; gap: 0; }
+.interview-scroll { overflow: auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.interview-card { border: 1px solid rgba(189,219,193,.25); border-radius: 16px; padding: 14px 16px; background: rgba(20,27,22,.72); }
+.interview-card h2 { font-size: 18px; margin: 0 0 8px; }
+.interview-question { font-size: 22px; line-height: 1.4; color: #fff; margin: 0; }
+.interview-answer { width: 100%; min-height: 140px; resize: vertical; border-radius: 12px; border: 1px solid #4c6653; background: #141b16; color: #bddbc1; padding: 12px; font: inherit; }
+.interview-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.interview-row label { display: flex; gap: 6px; align-items: center; color: #d5e6d8; font-size: 14px; }
+.interview-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.interview-list button { width: 100%; text-align: left; }

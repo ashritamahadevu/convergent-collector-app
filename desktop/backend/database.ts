@@ -63,6 +63,9 @@ export class DashboardDatabase {
         id TEXT PRIMARY KEY, stage TEXT NOT NULL, week TEXT NOT NULL,
         missed_json TEXT NOT NULL, stats_json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS demo_active (id INTEGER PRIMARY KEY CHECK (id=1), name TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS interviews (
+        id TEXT PRIMARY KEY, installation_id TEXT NOT NULL, project_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, status TEXT NOT NULL, session_json TEXT NOT NULL);
       PRAGMA user_version=4;`);
   }
 
@@ -249,6 +252,21 @@ export class DashboardDatabase {
   }
   prepSets(): unknown[] { return this.rows("prep_sets"); }
 
+  interviewOwner(): string { return this.activeInstall() ?? "desktop"; }
+
+  saveInterview(id: string, installationId: string, projectId: string, createdAt: number, updatedAt: number, status: string, json: string): void {
+    this.db.prepare(`INSERT INTO interviews (id, installation_id, project_id, created_at, updated_at, status, session_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, status=excluded.status, session_json=excluded.session_json`)
+      .run(id, installationId, projectId, createdAt, updatedAt, status, json);
+  }
+
+  loadInterviews(): string[] {
+    const scope = this.reviewScope("installation_id");
+    return this.db.prepare(`SELECT session_json FROM interviews WHERE ${scope.sql} ORDER BY created_at DESC`)
+      .all(...scope.args).map((row) => String(row.session_json));
+  }
+
   activeScenario(): string | null {
     const row = this.db.prepare("SELECT name FROM demo_active WHERE id=1").get();
     return row ? String(row.name) : null;
@@ -262,6 +280,7 @@ export class DashboardDatabase {
       DELETE FROM file_edges WHERE installation_id LIKE 'demo-%';
       DELETE FROM profiles WHERE installation_id LIKE 'demo-%';
       DELETE FROM settings WHERE installation_id LIKE 'demo-%';
+      DELETE FROM interviews WHERE installation_id LIKE 'demo-%';
       DELETE FROM rank_state;`);
     for (const event of events) this.insert(event);
     this.db.prepare("INSERT INTO demo_active (id, name) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name").run(name);

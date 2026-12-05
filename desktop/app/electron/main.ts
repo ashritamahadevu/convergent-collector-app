@@ -99,6 +99,20 @@ if (!app.requestSingleInstanceLock()) {
       trusted(event) && (days === "7" || days === "30" || days === "all") ? client.readGrowth(days) : { ok: false, error: "Untrusted dashboard request." });
     ipcMain.handle("dashboard:map", event =>
       trusted(event) ? client.readMap() : { ok: false, error: "Untrusted dashboard request." });
+    ipcMain.handle("dashboard:interview-prep", (event, projectId: unknown) =>
+      trusted(event) && typeof projectId === "string" ? client.readInterviewPrep(projectId) : { ok: false, error: "Untrusted dashboard request." });
+    ipcMain.handle("dashboard:interviews", event =>
+      trusted(event) ? client.readInterviews() : { ok: false, error: "Untrusted dashboard request." });
+    ipcMain.handle("dashboard:interview", (event, id: unknown) =>
+      trusted(event) && typeof id === "string" ? client.readInterview(id) : { ok: false, error: "Untrusted dashboard request." });
+    ipcMain.handle("dashboard:interview-start", (event, body: unknown) =>
+      trusted(event) ? client.startInterview(body as never) : { ok: false, error: "Untrusted dashboard request." });
+    ipcMain.handle("dashboard:interview-answer", (event, body: unknown) => {
+      const answer = body as { id?: unknown; answer?: unknown };
+      return trusted(event) && typeof answer?.id === "string" && typeof answer.answer === "string"
+        ? client.answerInterview(answer.id, answer.answer)
+        : { ok: false, error: "Untrusted dashboard request." };
+    });
     ipcMain.handle("dashboard:settings", event =>
       trusted(event) ? client.readSettings() : { ok: false, error: "Untrusted dashboard request." });
     ipcMain.handle("dashboard:settings-write", (event, body: unknown) =>

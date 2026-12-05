@@ -11,6 +11,11 @@ const bridge: DashboardBridge = {
   readDue: () => ipcRenderer.invoke("dashboard:due"),
   readGrowth: days => ipcRenderer.invoke("dashboard:growth", days),
   readMap: () => ipcRenderer.invoke("dashboard:map"),
+  readInterviewPrep: projectId => ipcRenderer.invoke("dashboard:interview-prep", projectId),
+  readInterviews: () => ipcRenderer.invoke("dashboard:interviews"),
+  readInterview: id => ipcRenderer.invoke("dashboard:interview", id),
+  startInterview: body => ipcRenderer.invoke("dashboard:interview-start", body),
+  answerInterview: (id, answer) => ipcRenderer.invoke("dashboard:interview-answer", { id, answer }),
   readSettings: () => ipcRenderer.invoke("dashboard:settings"),
   writeSettings: event => ipcRenderer.invoke("dashboard:settings-write", event),
   ...(demoScenarios ? {

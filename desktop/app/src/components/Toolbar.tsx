@@ -20,12 +20,13 @@ function ToolbarIcon({ item, active }: { item: ToolbarItem; active: boolean }) {
   return <img alt="" src={`./assets/toolbar/${item}-${active ? "active" : "light"}.svg`} />;
 }
 
-export default function Toolbar({ active }: { active: ToolbarItem }) {
+export default function Toolbar({ active }: { active: ToolbarItem | null }) {
+  const top = items.find((item) => item.id === active)?.top;
   return (
     <div className="drawbridge-toolbar" aria-hidden="true">
-      <span
+      {top !== undefined && <span
         className="toolbar-active-pill"
-        style={{ top: items.find((item) => item.id === active)?.top }}
+        style={{ top }}
       >
         <span className="toolbar-liquid-core" />
       </span>

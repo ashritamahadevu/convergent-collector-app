@@ -3,11 +3,26 @@ import { timingSafeEqual } from "node:crypto";
 import { isDashboardEvent } from "../../src/dashboard/protocol";
 import { demoEvents, isDemoScenario } from "../../src/dashboard/demoScenarios";
 import { DashboardDatabase, withDemoView } from "./database";
+import { interviewAnswer, interviewList, interviewPrep, interviewRead, interviewStart } from "./interview";
 import { isProjectId } from "../../src/dashboard/views";
+import * as path from "node:path";
+
+async function readJson(req: http.IncomingMessage, reply: (status: number, value: unknown) => void): Promise<unknown | undefined> {
+  if (req.headers["content-type"]?.split(";")[0] !== "application/json") { reply(415, { error: "JSON required" }); return; }
+  const chunks: Buffer[] = []; let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > 128 * 1024) { reply(413, { error: "Event too large" }); req.resume(); return; }
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { reply(400, { error: "Invalid JSON" }); return; }
+}
 
 export async function startDashboardBackend(options: { databasePath: string; token: string; port?: number; demoScenarios?: boolean }) {
   if (!/^[a-f0-9]{64}$/.test(options.token)) throw new Error("A 32-byte hex pairing token is required");
   const database = new DashboardDatabase(options.databasePath);
+  const keyDir = path.dirname(options.databasePath);
   let lastSeenAt: number | null = null;
   const server = http.createServer((req, res) => {
     const demoView = options.demoScenarios === true && req.headers["x-drawbridge-demo"] === "1";
@@ -71,6 +86,31 @@ export async function startDashboardBackend(options: { databasePath: string; tok
         reply(200, { scenario: database.loadDemo(name, demoEvents(name)) }); return;
       }
       if (req.method === "GET" && url.pathname === "/v1/map") { reply(200, database.map()); return; }
+      if (url.pathname.startsWith("/v1/interview")) req.socket?.setTimeout(120000);
+      if (req.method === "GET" && url.pathname === "/v1/interview/prep") {
+        const projectId = url.searchParams.get("projectId") ?? "";
+        if (!isProjectId(projectId)) { reply(400, { error: "Invalid project ID" }); return; }
+        const result = interviewPrep(database, projectId); reply(result.status, result.body); return;
+      }
+      if (req.method === "GET" && url.pathname === "/v1/interviews") { reply(200, interviewList(database)); return; }
+      const interviewMatch = url.pathname.match(/^\/v1\/interviews\/([0-9a-f-]{36})(\/answer)?$/);
+      if (interviewMatch && req.method === "GET" && !interviewMatch[2]) {
+        const result = interviewRead(database, interviewMatch[1]); reply(result.status, result.body); return;
+      }
+      if (interviewMatch && req.method === "POST") {
+        const payload = await readJson(req, reply);
+        if (payload === undefined) return;
+        const result = interviewMatch[2]
+          ? await interviewAnswer(database, keyDir, interviewMatch[1], payload)
+          : { status: 404, body: { error: "Not found" } };
+        reply(result.status, result.body); return;
+      }
+      if (req.method === "POST" && url.pathname === "/v1/interviews") {
+        const payload = await readJson(req, reply);
+        if (payload === undefined) return;
+        const result = await interviewStart(database, keyDir, payload);
+        reply(result.status, result.body); return;
+      }
       if (req.method !== "POST" || !["/v1/events", "/v1/heartbeat"].includes(url.pathname)) { reply(404, { error: "Not found" }); return; }
       if (req.headers["content-type"]?.split(";")[0] !== "application/json") { reply(415, { error: "JSON required" }); return; }
       const chunks: Buffer[] = []; let bytes = 0;

@@ -42,6 +42,7 @@ const toolbarOffsets: Record<Screen, number> = {
   history: 131,
   growth: 263,
   map: 393,
+  interview: 0,
 };
 
 export default function App() {

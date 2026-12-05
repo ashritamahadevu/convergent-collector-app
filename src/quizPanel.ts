@@ -171,17 +171,35 @@ function getWebviewHtml(
       cursor: pointer;
     }
     .bridge-half {
+      position: relative;
       display: block;
-      transition: transform 280ms ease;
+      width: 56px;
+      height: 33px;
     }
     .bridge-half img {
       display: block;
       width: 56px;
-      height: auto;
+      height: 33px;
       image-rendering: pixelated;
     }
-    .bridge-bypass.is-closing .bridge-half-left { transform: translateX(16px); }
-    .bridge-bypass.is-closing .bridge-half-right { transform: translateX(-16px); }
+    .bridge-half-left .bridge-fixed { clip-path: inset(0 9% 0 0); }
+    .bridge-half-right .bridge-fixed { clip-path: inset(0 0 0 9%); }
+    .bridge-leaf {
+      position: absolute;
+      top: 0;
+      width: 9%;
+      height: 58%;
+      overflow: hidden;
+      transform-origin: 50% 100%;
+      transition: transform 460ms ease-in;
+    }
+    .bridge-half-left .bridge-leaf { right: 0; }
+    .bridge-half-right .bridge-leaf { left: 0; }
+    .bridge-leaf img { position: absolute; top: 0; max-width: none; }
+    .bridge-half-left .bridge-leaf img { right: 0; }
+    .bridge-half-right .bridge-leaf img { left: 0; }
+    .bridge-bypass.is-closing .bridge-half-left .bridge-leaf { transform: rotate(90deg); }
+    .bridge-bypass.is-closing .bridge-half-right .bridge-leaf { transform: rotate(-90deg); }
     .goblin-btn {
       position: relative;
       display: grid;
@@ -888,10 +906,16 @@ function getWebviewHtml(
 
     <button type="button" class="bridge-bypass" id="bypass-btn" aria-label="Drop the bridge">
       <span class="bridge-half bridge-half-left">
-        <img src="${uris.bridgeLeft}" alt="" aria-hidden="true">
+        <img class="bridge-fixed" src="${uris.bridgeLeft}" alt="" aria-hidden="true">
+        <span class="bridge-leaf">
+          <img src="${uris.bridgeLeft}" alt="" aria-hidden="true">
+        </span>
       </span>
       <span class="bridge-half bridge-half-right">
-        <img src="${uris.bridgeRight}" alt="" aria-hidden="true">
+        <img class="bridge-fixed" src="${uris.bridgeRight}" alt="" aria-hidden="true">
+        <span class="bridge-leaf">
+          <img src="${uris.bridgeRight}" alt="" aria-hidden="true">
+        </span>
       </span>
     </button>
 
@@ -1284,30 +1308,38 @@ function getWebviewHtml(
   });
 
   var bridgeClosing = false;
+  var bridgeCommitted = false;
   function resetBridge() {
     bridgeClosing = false;
+    bridgeCommitted = false;
     bypassBtn.classList.remove("is-closing");
     bypassBtn.classList.remove("is-sent");
   }
+  // Hover only previews the closing bridge. The drop is committed on a real
+  // click (or keyboard), so pointing at it does not skip the question.
   function beginCloseBridge() {
     if (bridgeClosing || bypassBtn.classList.contains("is-sent")) return;
     bridgeClosing = true;
     bypassBtn.classList.add("is-closing");
   }
-  bypassBtn.addEventListener("mouseenter", beginCloseBridge);
-  bypassBtn.addEventListener("mouseleave", function () {
-    if (!bypassBtn.classList.contains("is-sent")) resetBridge();
-  });
-  bypassBtn.addEventListener("transitionend", function (e) {
-    if (!bypassBtn.classList.contains("is-closing") || bypassBtn.classList.contains("is-sent")) return;
-    if (!e.target || !e.target.classList || !e.target.classList.contains("bridge-half-left")) return;
+  function commitBridge() {
+    if (bypassBtn.classList.contains("is-sent")) return;
+    bridgeCommitted = true;
+    bypassBtn.classList.add("is-closing");
     bypassBtn.classList.add("is-sent");
     vscode.postMessage({ type: "bypass" });
+  }
+  bypassBtn.addEventListener("mouseenter", beginCloseBridge);
+  bypassBtn.addEventListener("mouseleave", function () {
+    if (!bridgeCommitted && !bypassBtn.classList.contains("is-sent")) resetBridge();
+  });
+  bypassBtn.addEventListener("click", function () {
+    commitBridge();
   });
   bypassBtn.addEventListener("keydown", function (e) {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    beginCloseBridge();
+    commitBridge();
   });
 
   tryAgainBtn.addEventListener("click", function () {

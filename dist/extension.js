@@ -1262,8 +1262,8 @@ __export(extension_exports, {
 });
 module.exports = __toCommonJS(extension_exports);
 var import_node_module2 = require("node:module");
-var fs6 = __toESM(require("node:fs"));
-var path7 = __toESM(require("node:path"));
+var fs7 = __toESM(require("node:fs"));
+var path8 = __toESM(require("node:path"));
 var vscode14 = __toESM(require("vscode"));
 
 // src/pasteGuard.ts
@@ -1505,11 +1505,11 @@ function normPath(fsPath) {
 function guardDirectory(homeDir) {
   return path.join(homeDir, ".comprehension-guard");
 }
-function resolveGuardHome(envValue, homedir2) {
+function resolveGuardHome(envValue, homedir3) {
   if (envValue && envValue.trim()) {
     return path.resolve(envValue.trim());
   }
-  return homedir2;
+  return homedir3;
 }
 function snapshotFileName(absPath) {
   const key = path.resolve(absPath);
@@ -2870,8 +2870,8 @@ function runSpec(spec, promptFile, model, timeoutMs) {
   return runDirect(spec, commandArgs, promptFile, timeoutMs);
 }
 function runDirect(spec, commandArgs, promptFile, timeoutMs) {
-  const { readFileSync: readFileSync3 } = require("fs");
-  const prompt = readFileSync3(promptFile, "utf8");
+  const { readFileSync: readFileSync4 } = require("fs");
+  const prompt = readFileSync4(promptFile, "utf8");
   const args = spec.delivery === "argument" ? insertPrompt(commandArgs, prompt) : commandArgs;
   return new Promise((resolve2, reject) => {
     const child = (0, import_child_process.spawn)(spec.command, args, {
@@ -4003,6 +4003,48 @@ function getWebviewHtml(webview, _snippet, _language, nonce, uris) {
       margin: 8px 0 4px;
       padding-bottom: 44px;
     }
+    .bridge-bypass {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 22px;
+      align-self: center;
+      margin: 4px 0 2px;
+      padding: 6px 12px;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+    .bridge-half {
+      position: relative;
+      display: block;
+      width: 56px;
+      height: 33px;
+    }
+    .bridge-half img {
+      display: block;
+      width: 56px;
+      height: 33px;
+      image-rendering: pixelated;
+    }
+    .bridge-half-left .bridge-fixed { clip-path: inset(0 9% 0 0); }
+    .bridge-half-right .bridge-fixed { clip-path: inset(0 0 0 9%); }
+    .bridge-leaf {
+      position: absolute;
+      top: 0;
+      width: 9%;
+      height: 58%;
+      overflow: hidden;
+      transform-origin: 50% 100%;
+      transition: transform 460ms ease-in;
+    }
+    .bridge-half-left .bridge-leaf { right: 0; }
+    .bridge-half-right .bridge-leaf { left: 0; }
+    .bridge-leaf img { position: absolute; top: 0; max-width: none; }
+    .bridge-half-left .bridge-leaf img { right: 0; }
+    .bridge-half-right .bridge-leaf img { left: 0; }
+    .bridge-bypass.is-closing .bridge-half-left .bridge-leaf { transform: rotate(90deg); }
+    .bridge-bypass.is-closing .bridge-half-right .bridge-leaf { transform: rotate(-90deg); }
     .goblin-btn {
       position: relative;
       display: grid;
@@ -4229,7 +4271,7 @@ function getWebviewHtml(webview, _snippet, _language, nonce, uris) {
       align-items: center;
       margin-inline: auto;
     }
-    .result-upper-arrow, .result-lower-arrow {
+    .result-lower-arrow {
       display: grid;
       width: 72px;
       height: 27px;
@@ -4237,39 +4279,6 @@ function getWebviewHtml(webview, _snippet, _language, nonce, uris) {
       background: transparent;
       border: none;
       cursor: pointer;
-    }
-    .result-bypass-control {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-    }
-    .result-bypass-control:disabled { cursor: default; opacity: 1; }
-    .result-upper-arrow img {
-      transform: rotate(180deg);
-      transition: transform 220ms cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .result-hint {
-      display: grid;
-      width: 200px;
-      height: 30px;
-      margin-top: 16px;
-      place-items: center;
-      border-radius: 30px;
-      background: #74ab7b;
-      color: #2b2b2b;
-      font-size: 12px;
-      letter-spacing: 0.02em;
-      transition: color 180ms ease, background-color 180ms ease, transform 220ms cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .result-bypass-control:not(:disabled):hover .result-upper-arrow img {
-      transform: translateY(-4px) rotate(180deg);
-    }
-    .result-bypass-control:not(:disabled):hover .result-hint {
-      background: #cbe6cf;
-      transform: translateY(-2px);
     }
     .drawgoblin-troll.result-troll {
       display: block;
@@ -4740,6 +4749,21 @@ function getWebviewHtml(webview, _snippet, _language, nonce, uris) {
       <div class="progress-dots" id="progress-dots" aria-hidden="true"></div>
     </header>
 
+    <button type="button" class="bridge-bypass" id="bypass-btn" aria-label="Drop the bridge">
+      <span class="bridge-half bridge-half-left">
+        <img class="bridge-fixed" src="${uris.bridgeLeft}" alt="" aria-hidden="true">
+        <span class="bridge-leaf">
+          <img src="${uris.bridgeLeft}" alt="" aria-hidden="true">
+        </span>
+      </span>
+      <span class="bridge-half bridge-half-right">
+        <img class="bridge-fixed" src="${uris.bridgeRight}" alt="" aria-hidden="true">
+        <span class="bridge-leaf">
+          <img src="${uris.bridgeRight}" alt="" aria-hidden="true">
+        </span>
+      </span>
+    </button>
+
     <div class="goblin-area">
       <button type="button" class="goblin-btn" id="explain-btn"
               aria-label="Show explanation and skip this question" disabled>
@@ -4781,13 +4805,7 @@ function getWebviewHtml(webview, _snippet, _language, nonce, uris) {
 
   <!-- \u2500\u2500 Screen 4: Result \u2014 Incorrect \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 -->
   <div class="screen hidden" id="screen-result-incorrect">
-    <div class="result-stack" id="result-incorrect-stack" style="transform: translateY(17px)">
-      <button type="button" class="result-bypass-control" id="bypass-btn">
-        <span class="result-upper-arrow">
-          <img src="${uris.arrowUp}" width="55" height="27" alt="" aria-hidden="true">
-        </span>
-        <span class="result-hint">Drop the bridge</span>
-      </button>
+    <div class="result-stack" id="result-incorrect-stack">
       <img class="drawgoblin-troll result-troll wrong-reveal" id="goblin-wrong-img"
            src="${uris.goblinWrong}" width="140" height="114" alt="" aria-hidden="true">
       <div class="result-message bubble-incorrect" id="bubble-incorrect" aria-live="polite">
@@ -4874,6 +4892,7 @@ function getWebviewHtml(webview, _snippet, _language, nonce, uris) {
   ];
 
   function showScreen(id) {
+    if (id === "screen-question") resetBridge();
     for (var i = 0; i < SCREEN_IDS.length; i++) {
       var el = document.getElementById(SCREEN_IDS[i]);
       if (!el) continue;
@@ -5133,8 +5152,39 @@ function getWebviewHtml(webview, _snippet, _language, nonce, uris) {
     }
   });
 
-  bypassBtn.addEventListener("click", function () {
+  var bridgeClosing = false;
+  var bridgeCommitted = false;
+  function resetBridge() {
+    bridgeClosing = false;
+    bridgeCommitted = false;
+    bypassBtn.classList.remove("is-closing");
+    bypassBtn.classList.remove("is-sent");
+  }
+  // Hover only previews the closing bridge. The drop is committed on a real
+  // click (or keyboard), so pointing at it does not skip the question.
+  function beginCloseBridge() {
+    if (bridgeClosing || bypassBtn.classList.contains("is-sent")) return;
+    bridgeClosing = true;
+    bypassBtn.classList.add("is-closing");
+  }
+  function commitBridge() {
+    if (bypassBtn.classList.contains("is-sent")) return;
+    bridgeCommitted = true;
+    bypassBtn.classList.add("is-closing");
+    bypassBtn.classList.add("is-sent");
     vscode.postMessage({ type: "bypass" });
+  }
+  bypassBtn.addEventListener("mouseenter", beginCloseBridge);
+  bypassBtn.addEventListener("mouseleave", function () {
+    if (!bridgeCommitted && !bypassBtn.classList.contains("is-sent")) resetBridge();
+  });
+  bypassBtn.addEventListener("click", function () {
+    commitBridge();
+  });
+  bypassBtn.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    commitBridge();
   });
 
   tryAgainBtn.addEventListener("click", function () {
@@ -5276,6 +5326,8 @@ function createQuizPanel(snippet, language, extensionUri) {
     dotFull3: makeUri("a365e.svg"),
     logo: makeUri("drawbridge-logo.png"),
     goblinWalk: makeUri("goblin_walk_circle.gif"),
+    bridgeLeft: makeUri("bridge-open-left.png"),
+    bridgeRight: makeUri("bridge-open-right.png"),
     dot1: makeUri("e0bf4.svg"),
     dot2a: makeUri("12289.svg"),
     dot2b: makeUri("9e436.svg"),
@@ -5438,11 +5490,38 @@ function noteDemoQuestion(question) {
     return;
   globalThis.__cgDemoQuestion = question;
 }
+function demoQuestion() {
+  if (process.env.CG_DEMO !== "1")
+    return void 0;
+  const raw = process.env.CG_DEMO_QUESTION;
+  if (!raw)
+    return void 0;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed.question || !Array.isArray(parsed.options) || parsed.options.length < 2 || typeof parsed.correctIndex !== "number") {
+      return void 0;
+    }
+    return {
+      kind: "multiple-choice",
+      question: parsed.question,
+      referenceAnswer: parsed.explanation ?? "",
+      criteria: [],
+      options: parsed.options,
+      correctIndex: parsed.correctIndex,
+      conceptTags: parsed.conceptTags ?? []
+    };
+  } catch {
+    return void 0;
+  }
+}
 var PASS_HOLD_MS = 400;
 function beginQuestion(context, snippet, language, kind, _filePath) {
   const provider = getProvider();
   const mode = kind === "free-text" ? "free-text" : kind ? "multiple-choice" : getGradingMode();
   return (async () => {
+    const scripted = demoQuestion();
+    if (scripted)
+      return scripted;
     const key = providerNeedsApiKey(provider) ? await getApiKey(context, provider) : "local";
     if (!key?.trim()) {
       throw Object.assign(new Error("missing-key"), { code: "missing-key" });
@@ -5630,6 +5709,10 @@ async function runComprehensionGateBody(snippet, context, language, meta) {
           5e3
         );
         const nextAction2 = await view.waitForSubmit();
+        if (process.env.CG_DEMO === "1" && nextAction2.type === "next_question") {
+          view.close();
+          return false;
+        }
         if (nextAction2.type === "next_question" && followups < maxFollowups) {
           try {
             question = await generateQuestion({ context, snippet, language: lang, mode, kind: "multiple-choice" });
@@ -5687,6 +5770,10 @@ async function runComprehensionGateBody(snippet, context, language, meta) {
         return false;
       }
       if (payload.type === "next_question") {
+        if (process.env.CG_DEMO === "1") {
+          view.close();
+          return false;
+        }
         if (followups >= maxFollowups) {
           await recordAttempt(false, "fail");
           view.close();
@@ -6392,10 +6479,10 @@ async function performPaste() {
 
 // src/agentGuard.ts
 var crypto2 = __toESM(require("crypto"));
-var fs5 = __toESM(require("fs"));
+var fs6 = __toESM(require("fs"));
 var http = __toESM(require("http"));
 var os = __toESM(require("os"));
-var path6 = __toESM(require("path"));
+var path7 = __toESM(require("path"));
 var import_child_process2 = require("child_process");
 var vscode11 = __toESM(require("vscode"));
 
@@ -7840,16 +7927,16 @@ function buildProjectMap(files) {
   const paths = files.map((file) => file.path.replace(/\\/g, "/"));
   const imports = /* @__PURE__ */ new Map();
   for (const file of files) {
-    const path8 = file.path.replace(/\\/g, "/");
+    const path9 = file.path.replace(/\\/g, "/");
     const specs = parseImports(file.text);
     imports.set(
-      path8,
-      specs.map((spec) => resolveImport(spec, path8, paths)).filter((item) => Boolean(item))
+      path9,
+      specs.map((spec) => resolveImport(spec, path9, paths)).filter((item) => Boolean(item))
     );
   }
   const inbound = /* @__PURE__ */ new Map();
-  for (const path8 of paths) {
-    inbound.set(path8, 0);
+  for (const path9 of paths) {
+    inbound.set(path9, 0);
   }
   for (const targets of imports.values()) {
     for (const target of targets) {
@@ -7857,14 +7944,14 @@ function buildProjectMap(files) {
     }
   }
   return files.map((file) => {
-    const path8 = file.path.replace(/\\/g, "/");
-    const outgoing = imports.get(path8) ?? [];
-    const centrality = (inbound.get(path8) ?? 0) + outgoing.length;
+    const path9 = file.path.replace(/\\/g, "/");
+    const outgoing = imports.get(path9) ?? [];
+    const centrality = (inbound.get(path9) ?? 0) + outgoing.length;
     const complexity = complexityOf(file.text);
-    const boilerplate = BOILERPLATE.test(path8);
-    const core = !boilerplate && (centrality > 0 || complexity >= 2 || /(^|\/)(app|main|index)\./.test(path8));
+    const boilerplate = BOILERPLATE.test(path9);
+    const core = !boilerplate && (centrality > 0 || complexity >= 2 || /(^|\/)(app|main|index)\./.test(path9));
     return {
-      path: path8,
+      path: path9,
       core,
       reason: boilerplate ? "config, markup, or generated" : core ? "application logic" : "no connections and little logic",
       centrality,
@@ -7879,77 +7966,15 @@ init_service();
 init_sync();
 
 // src/memory/rag.ts
-var fs4 = __toESM(require("fs"));
-var path5 = __toESM(require("path"));
+var import_crypto2 = require("crypto");
+var fs5 = __toESM(require("fs"));
+var import_os2 = require("os");
+var path6 = __toESM(require("path"));
 var vscode9 = __toESM(require("vscode"));
 
-// src/memory/symbols.ts
-var PATTERNS = [
-  { kind: "class", re: /^\s*(?:export\s+)?(?:abstract\s+)?class\s+([A-Za-z_][\w]*)/ },
-  { kind: "function", re: /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_][\w]*)\s*\(/ },
-  { kind: "function", re: /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_][\w]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_][\w]*)\s*=>/ },
-  { kind: "function", re: /^\s*def\s+([A-Za-z_][\w]*)\s*\(/ },
-  { kind: "class", re: /^\s*class\s+([A-Za-z_][\w]*)\s*[:(]/ },
-  { kind: "method", re: /^\s*(?:public|private|protected|static|async|\s)*\s+([A-Za-z_][\w]*)\s*\([^;]*\)\s*\{/ },
-  { kind: "function", re: /^\s*func\s+([A-Za-z_][\w]*)\s*\(/ },
-  { kind: "function", re: /^\s*fn\s+([A-Za-z_][\w]*)\s*\(/ }
-];
-function extractSymbols(path8, source) {
-  const lines = source.split(/\r?\n/);
-  const found = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.length > 240) {
-      continue;
-    }
-    for (const pattern of PATTERNS) {
-      const match = pattern.re.exec(line);
-      if (!match) {
-        continue;
-      }
-      const name = match[1];
-      const key = pattern.kind + ":" + name + ":" + (i + 1);
-      if (seen.has(key)) {
-        break;
-      }
-      seen.add(key);
-      found.push({
-        path: path8,
-        name,
-        kind: pattern.kind,
-        line: i + 1,
-        signature: line.trim().slice(0, 180)
-      });
-      break;
-    }
-  }
-  return found;
-}
-function chunkSource(path8, source) {
-  const symbols = extractSymbols(path8, source).filter((s) => s.kind !== "class");
-  const lines = source.split(/\r?\n/);
-  if (symbols.length === 0) {
-    return [{
-      path: path8,
-      name: path8,
-      startLine: 1,
-      text: lines.slice(0, 80).join("\n")
-    }];
-  }
-  const chunks = [];
-  for (let i = 0; i < symbols.length; i++) {
-    const start = symbols[i].line - 1;
-    const end = i + 1 < symbols.length ? symbols[i + 1].line - 1 : Math.min(lines.length, start + 80);
-    chunks.push({
-      path: path8,
-      name: symbols[i].name,
-      startLine: symbols[i].line,
-      text: lines.slice(start, end).join("\n").slice(0, 4e3)
-    });
-  }
-  return chunks;
-}
+// src/memory/codeIndex.ts
+var fs4 = __toESM(require("fs"));
+var path5 = __toESM(require("path"));
 
 // src/memory/vectors.ts
 var DIMS = 64;
@@ -7983,6 +8008,84 @@ function cosine(a, b) {
   return dot;
 }
 
+// src/memory/codeIndex.ts
+function sharedRagPath(dataDir2, projectId) {
+  return path5.join(dataDir2, "rag", projectId.replace(/[^a-f0-9]/gi, "") + ".json");
+}
+function writeSharedRag(dataDir2, index) {
+  const file = sharedRagPath(dataDir2, index.projectId);
+  fs4.mkdirSync(path5.dirname(file), { recursive: true });
+  fs4.writeFileSync(file, JSON.stringify(index));
+}
+
+// src/memory/symbols.ts
+var PATTERNS = [
+  { kind: "class", re: /^\s*(?:export\s+)?(?:abstract\s+)?class\s+([A-Za-z_][\w]*)/ },
+  { kind: "function", re: /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_][\w]*)\s*\(/ },
+  { kind: "function", re: /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_][\w]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_][\w]*)\s*=>/ },
+  { kind: "function", re: /^\s*def\s+([A-Za-z_][\w]*)\s*\(/ },
+  { kind: "class", re: /^\s*class\s+([A-Za-z_][\w]*)\s*[:(]/ },
+  { kind: "method", re: /^\s*(?:public|private|protected|static|async|\s)*\s+([A-Za-z_][\w]*)\s*\([^;]*\)\s*\{/ },
+  { kind: "function", re: /^\s*func\s+([A-Za-z_][\w]*)\s*\(/ },
+  { kind: "function", re: /^\s*fn\s+([A-Za-z_][\w]*)\s*\(/ }
+];
+function extractSymbols(path9, source) {
+  const lines = source.split(/\r?\n/);
+  const found = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length > 240) {
+      continue;
+    }
+    for (const pattern of PATTERNS) {
+      const match = pattern.re.exec(line);
+      if (!match) {
+        continue;
+      }
+      const name = match[1];
+      const key = pattern.kind + ":" + name + ":" + (i + 1);
+      if (seen.has(key)) {
+        break;
+      }
+      seen.add(key);
+      found.push({
+        path: path9,
+        name,
+        kind: pattern.kind,
+        line: i + 1,
+        signature: line.trim().slice(0, 180)
+      });
+      break;
+    }
+  }
+  return found;
+}
+function chunkSource(path9, source) {
+  const symbols = extractSymbols(path9, source).filter((s) => s.kind !== "class");
+  const lines = source.split(/\r?\n/);
+  if (symbols.length === 0) {
+    return [{
+      path: path9,
+      name: path9,
+      startLine: 1,
+      text: lines.slice(0, 80).join("\n")
+    }];
+  }
+  const chunks = [];
+  for (let i = 0; i < symbols.length; i++) {
+    const start = symbols[i].line - 1;
+    const end = i + 1 < symbols.length ? symbols[i + 1].line - 1 : Math.min(lines.length, start + 80);
+    chunks.push({
+      path: path9,
+      name: symbols[i].name,
+      startLine: symbols[i].line,
+      text: lines.slice(start, end).join("\n").slice(0, 4e3)
+    });
+  }
+  return chunks;
+}
+
 // src/memory/rag.ts
 var SOURCE_EXT = /* @__PURE__ */ new Set([
   ".ts",
@@ -8002,14 +8105,14 @@ function repoKey() {
   return folder.replace(/[^a-z0-9]+/gi, "_").slice(-80);
 }
 function indexPath(context) {
-  return path5.join(context.globalStorageUri.fsPath, "rag-" + repoKey() + ".json");
+  return path6.join(context.globalStorageUri.fsPath, "rag-" + repoKey() + ".json");
 }
 function mapPath(context) {
-  return path5.join(context.globalStorageUri.fsPath, "repo-map-" + repoKey() + ".json");
+  return path6.join(context.globalStorageUri.fsPath, "repo-map-" + repoKey() + ".json");
 }
 function readIndex(context) {
   try {
-    const raw = fs4.readFileSync(indexPath(context), "utf8");
+    const raw = fs5.readFileSync(indexPath(context), "utf8");
     const parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.chunks)) {
       return parsed;
@@ -8018,14 +8121,23 @@ function readIndex(context) {
   }
   return { repoKey: repoKey(), updatedAt: 0, chunks: [] };
 }
-function writeIndex(context, index) {
-  fs4.mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
-  fs4.writeFileSync(indexPath(context), JSON.stringify(index));
+function dataDir() {
+  return process.env.DRAWBRIDGE_DATA_DIR ?? path6.join((0, import_os2.homedir)(), ".drawbridge");
+}
+function projectIdFor(filePath) {
+  const file = filePath ? vscode9.Uri.file(filePath) : void 0;
+  const folder = file ? vscode9.workspace.getWorkspaceFolder(file) : vscode9.workspace.workspaceFolders?.[0];
+  return (0, import_crypto2.createHash)("sha256").update(folder?.uri.toString() ?? "unassigned").digest("hex");
+}
+function writeIndex(context, index, filePath) {
+  fs5.mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
+  fs5.writeFileSync(indexPath(context), JSON.stringify(index));
+  writeSharedRag(dataDir(), { projectId: projectIdFor(filePath), updatedAt: index.updatedAt, chunks: index.chunks });
 }
 function deleteCodeIndex(context) {
   for (const file of [indexPath(context), mapPath(context)]) {
     try {
-      fs4.unlinkSync(file);
+      fs5.unlinkSync(file);
     } catch {
     }
   }
@@ -8038,7 +8150,7 @@ function indexFile(context, filePath, source) {
     index.chunks.push({ ...chunk, vector: embed(chunk.text) });
   }
   index.updatedAt = Date.now();
-  writeIndex(context, index);
+  writeIndex(context, index, filePath);
   return index.chunks.filter((chunk) => chunk.path === relative3).length;
 }
 async function indexWorkspace(context) {
@@ -8049,12 +8161,12 @@ async function indexWorkspace(context) {
   );
   const index = { repoKey: repoKey(), updatedAt: Date.now(), chunks: [] };
   for (const file of files) {
-    if (!SOURCE_EXT.has(path5.extname(file.fsPath))) {
+    if (!SOURCE_EXT.has(path6.extname(file.fsPath))) {
       continue;
     }
     let source = "";
     try {
-      source = fs4.readFileSync(file.fsPath, "utf8");
+      source = fs5.readFileSync(file.fsPath, "utf8");
     } catch {
       continue;
     }
@@ -8067,12 +8179,12 @@ async function indexWorkspace(context) {
   const symbols = [];
   for (const file of files) {
     try {
-      symbols.push(...extractSymbols(relativePath(file.fsPath), fs4.readFileSync(file.fsPath, "utf8")));
+      symbols.push(...extractSymbols(relativePath(file.fsPath), fs5.readFileSync(file.fsPath, "utf8")));
     } catch {
     }
   }
-  fs4.mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
-  fs4.writeFileSync(mapPath(context), JSON.stringify({ updatedAt: Date.now(), symbols }));
+  fs5.mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
+  fs5.writeFileSync(mapPath(context), JSON.stringify({ updatedAt: Date.now(), symbols }));
   return index.chunks.length;
 }
 function searchCode(context, query, limit = 5) {
@@ -8087,7 +8199,7 @@ function searchCode(context, query, limit = 5) {
 function relativePath(filePath) {
   const folder = vscode9.workspace.workspaceFolders?.[0]?.uri.fsPath;
   if (folder && filePath.startsWith(folder)) {
-    return path5.relative(folder, filePath).replace(/\\/g, "/");
+    return path6.relative(folder, filePath).replace(/\\/g, "/");
   }
   return filePath.replace(/\\/g, "/");
 }
@@ -8626,23 +8738,23 @@ function registerAgentGuard(context) {
   void offerHeldEdits(home, enqueue2);
 }
 function heldPath(home, filePath) {
-  return path6.join(guardDirectory(home), "held", snapshotFileName(filePath) + ".json");
+  return path7.join(guardDirectory(home), "held", snapshotFileName(filePath) + ".json");
 }
 var heldKeys = /* @__PURE__ */ new Set();
 async function persistHeld(home, edit) {
   const file = heldPath(home, edit.filePath);
-  await fs5.promises.mkdir(path6.dirname(file), { recursive: true });
-  await fs5.promises.writeFile(file, JSON.stringify(edit), "utf8");
+  await fs6.promises.mkdir(path7.dirname(file), { recursive: true });
+  await fs6.promises.writeFile(file, JSON.stringify(edit), "utf8");
   heldKeys.add(normPath(edit.filePath) + "\0" + quizSnippet(edit.snippet));
 }
 async function clearHeld(home, filePath) {
-  await fs5.promises.rm(heldPath(home, filePath), { force: true });
+  await fs6.promises.rm(heldPath(home, filePath), { force: true });
 }
 async function offerHeldEdits(home, enqueue2) {
-  const dir = path6.join(guardDirectory(home), "held");
+  const dir = path7.join(guardDirectory(home), "held");
   let names = [];
   try {
-    names = await fs5.promises.readdir(dir);
+    names = await fs6.promises.readdir(dir);
   } catch {
     return;
   }
@@ -8652,7 +8764,7 @@ async function offerHeldEdits(home, enqueue2) {
       continue;
     }
     try {
-      const raw = await fs5.promises.readFile(path6.join(dir, name), "utf8");
+      const raw = await fs6.promises.readFile(path7.join(dir, name), "utf8");
       const edit = JSON.parse(raw);
       if (edit && typeof edit.filePath === "string" && typeof edit.snippet === "string") {
         edits.push(edit);
@@ -8733,7 +8845,7 @@ function observeDocument(event, pending, scheduleFlush) {
   }
   let onDisk = "";
   try {
-    onDisk = fs5.readFileSync(fsPath, "utf8");
+    onDisk = fs6.readFileSync(fsPath, "utf8");
   } catch {
     noteAccepted(fsPath, current);
     return;
@@ -8741,7 +8853,7 @@ function observeDocument(event, pending, scheduleFlush) {
   if (!equivalentText(onDisk, current)) {
     const added = previous === void 0 ? "" : diffAddedText(previous, current);
     if (added.length >= threshold && !isUndoRedo(event) && !isIgnoredCodePath(fsPath)) {
-      pending.set(key, { fsPath, previous, current, snippet: added });
+      pending.set(key, { fsPath, previous: previous ?? "", current, snippet: added });
       scheduleFlush();
       return;
     }
@@ -9039,8 +9151,8 @@ async function applyHeldEdit(edit) {
     return true;
   }
   if (edit.created || previous === "") {
-    await fs5.promises.mkdir(path6.dirname(edit.filePath), { recursive: true });
-    await fs5.promises.writeFile(edit.filePath, next, "utf8");
+    await fs6.promises.mkdir(path7.dirname(edit.filePath), { recursive: true });
+    await fs6.promises.writeFile(edit.filePath, next, "utf8");
     if (open) {
       await replaceDocument(open, next);
     }
@@ -9086,7 +9198,7 @@ async function revertEdit(edit) {
     return false;
   }
   try {
-    await fs5.promises.writeFile(edit.filePath, fromDisk, "utf8");
+    await fs6.promises.writeFile(edit.filePath, fromDisk, "utf8");
   } catch {
     return false;
   }
@@ -9095,8 +9207,8 @@ async function revertEdit(edit) {
 }
 async function writeBack(fsPath, next, _expected) {
   try {
-    await fs5.promises.mkdir(path6.dirname(fsPath), { recursive: true });
-    await fs5.promises.writeFile(fsPath, next, "utf8");
+    await fs6.promises.mkdir(path7.dirname(fsPath), { recursive: true });
+    await fs6.promises.writeFile(fsPath, next, "utf8");
   } catch {
     return false;
   }
@@ -9117,10 +9229,10 @@ async function replaceDocument(doc, text) {
   return vscode11.workspace.applyEdit(edit);
 }
 async function installAgentHooks(context, home) {
-  const sourcePath = path6.join(context.extensionPath, "hook", "notify.js");
+  const sourcePath = path7.join(context.extensionPath, "hook", "notify.js");
   let scriptSource;
   try {
-    scriptSource = await fs5.promises.readFile(sourcePath, "utf8");
+    scriptSource = await fs6.promises.readFile(sourcePath, "utf8");
   } catch {
     void vscode11.window.showErrorMessage(
       "Comprehension Guard: notifier script is missing from the extension install."
@@ -9129,7 +9241,7 @@ async function installAgentHooks(context, home) {
   }
   let pauseSource;
   try {
-    pauseSource = await fs5.promises.readFile(path6.join(context.extensionPath, "hook", "pause.js"), "utf8");
+    pauseSource = await fs6.promises.readFile(path7.join(context.extensionPath, "hook", "pause.js"), "utf8");
   } catch {
     void vscode11.window.showWarningMessage(
       "Comprehension Guard: pause script is missing from the extension install. Agent pause was not installed."
@@ -9141,18 +9253,18 @@ async function installAgentHooks(context, home) {
     nodePath,
     scriptSource,
     pauseSource,
-    claude: readConfig(path6.join(home, ".claude", "settings.json")),
-    codex: readConfig(path6.join(home, ".codex", "hooks.json")),
-    cursor: readConfig(path6.join(home, ".cursor", "hooks.json")),
-    gemini: readConfig(path6.join(home, ".gemini", "settings.json")),
-    copilot: readConfig(path6.join(home, ".copilot", "hooks", "comprehension-guard.json")),
-    droid: readConfig(path6.join(home, ".factory", "hooks.json")),
-    goose: readConfig(path6.join(home, ".agents", "plugins", "comprehension-guard", "hooks", "hooks.json")),
-    antigravity: readConfig(path6.join(home, ".gemini", "config", "hooks.json"))
+    claude: readConfig(path7.join(home, ".claude", "settings.json")),
+    codex: readConfig(path7.join(home, ".codex", "hooks.json")),
+    cursor: readConfig(path7.join(home, ".cursor", "hooks.json")),
+    gemini: readConfig(path7.join(home, ".gemini", "settings.json")),
+    copilot: readConfig(path7.join(home, ".copilot", "hooks", "comprehension-guard.json")),
+    droid: readConfig(path7.join(home, ".factory", "hooks.json")),
+    goose: readConfig(path7.join(home, ".agents", "plugins", "comprehension-guard", "hooks", "hooks.json")),
+    antigravity: readConfig(path7.join(home, ".gemini", "config", "hooks.json"))
   });
   for (const write of plan.writes) {
-    await fs5.promises.mkdir(path6.dirname(write.path), { recursive: true });
-    await fs5.promises.writeFile(write.path, write.contents, { mode: 384 });
+    await fs6.promises.mkdir(path7.dirname(write.path), { recursive: true });
+    await fs6.promises.writeFile(write.path, write.contents, { mode: 384 });
   }
   const parts = [];
   if (plan.installed.length > 0) {
@@ -9177,7 +9289,7 @@ async function installAgentHooks(context, home) {
 function startTransport(home, onEvent, onPause) {
   const dir = guardDirectory(home);
   const token = crypto2.randomBytes(16).toString("hex");
-  const endpointFile = path6.join(dir, "endpoint.json");
+  const endpointFile = path7.join(dir, "endpoint.json");
   const server = http.createServer((req, res) => {
     const pathname = (req.url ?? "").split("?")[0];
     if (req.method !== "POST" || pathname !== "/event" && pathname !== "/pause") {
@@ -9246,18 +9358,18 @@ function startTransport(home, onEvent, onPause) {
     if (!addr || typeof addr === "string") {
       return;
     }
-    fs5.mkdirSync(dir, { recursive: true });
-    fs5.writeFileSync(
+    fs6.mkdirSync(dir, { recursive: true });
+    fs6.writeFileSync(
       endpointFile,
       JSON.stringify({ port: addr.port, token, pid: process.pid }) + "\n",
       { mode: 384 }
     );
   });
-  const inbox = path6.join(dir, "inbox");
+  const inbox = path7.join(dir, "inbox");
   const poll = setInterval(() => {
     let names = [];
     try {
-      names = fs5.readdirSync(inbox);
+      names = fs6.readdirSync(inbox);
     } catch {
       return;
     }
@@ -9266,11 +9378,11 @@ function startTransport(home, onEvent, onPause) {
       if (!name.endsWith(".json")) {
         continue;
       }
-      const full = path6.join(inbox, name);
+      const full = path7.join(inbox, name);
       let raw;
       try {
-        raw = fs5.readFileSync(full, "utf8");
-        fs5.unlinkSync(full);
+        raw = fs6.readFileSync(full, "utf8");
+        fs6.unlinkSync(full);
       } catch {
         continue;
       }
@@ -9285,9 +9397,9 @@ function startTransport(home, onEvent, onPause) {
       clearInterval(poll);
       server.close();
       try {
-        const current = JSON.parse(fs5.readFileSync(endpointFile, "utf8"));
+        const current = JSON.parse(fs6.readFileSync(endpointFile, "utf8"));
         if (current.pid === process.pid && current.token === token) {
-          fs5.unlinkSync(endpointFile);
+          fs6.unlinkSync(endpointFile);
         }
       } catch {
       }
@@ -9345,7 +9457,7 @@ function topicOf(chunk) {
   return unit2 || void 0;
 }
 function languageFromPath(filePath) {
-  const ext = path6.extname(filePath).toLowerCase();
+  const ext = path7.extname(filePath).toLowerCase();
   const names = {
     ".js": "javascript",
     ".jsx": "javascriptreact",
@@ -9377,7 +9489,7 @@ function acceptIncoming(body) {
 function readConfig(filePath) {
   let text;
   try {
-    text = fs5.readFileSync(filePath, "utf8");
+    text = fs6.readFileSync(filePath, "utf8");
   } catch (err) {
     const code = err.code;
     if (code === "ENOENT") {
@@ -9397,15 +9509,15 @@ function readConfig(filePath) {
 }
 function readOptional(fsPath) {
   try {
-    return fs5.readFileSync(fsPath, "utf8");
+    return fs6.readFileSync(fsPath, "utf8");
   } catch {
     return void 0;
   }
 }
 function readSnapshot(home, absPath) {
   try {
-    return fs5.readFileSync(
-      path6.join(guardDirectory(home), "snapshots", snapshotFileName(absPath)),
+    return fs6.readFileSync(
+      path7.join(guardDirectory(home), "snapshots", snapshotFileName(absPath)),
       "utf8"
     );
   } catch {
@@ -9414,7 +9526,7 @@ function readSnapshot(home, absPath) {
 }
 async function readText(fsPath) {
   try {
-    return await fs5.promises.readFile(fsPath, "utf8");
+    return await fs6.promises.readFile(fsPath, "utf8");
   } catch {
     return void 0;
   }
@@ -10096,8 +10208,8 @@ function demoMarker(context) {
   if (!folder) {
     return void 0;
   }
-  const marker = path7.join(folder.uri.fsPath, ".cg-demo");
-  return fs6.existsSync(marker) ? marker : void 0;
+  const marker = path8.join(folder.uri.fsPath, ".cg-demo");
+  return fs7.existsSync(marker) ? marker : void 0;
 }
 function startInstalledDemo(context) {
   const marker = demoMarker(context);
@@ -10109,9 +10221,9 @@ function startInstalledDemo(context) {
     return;
   }
   if (marker) {
-    fs6.rmSync(marker, { force: true });
+    fs7.rmSync(marker, { force: true });
   }
-  const walk = (0, import_node_module2.createRequire)(__filename)(path7.join(context.extensionPath, "demo", "extension-walkthrough.cjs"));
+  const walk = (0, import_node_module2.createRequire)(__filename)(path8.join(context.extensionPath, "demo", "extension-walkthrough.cjs"));
   void Promise.resolve(walk.run()).finally(() => {
     void vscode14.commands.executeCommand("workbench.action.closeWindow");
   });

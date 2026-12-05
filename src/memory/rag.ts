@@ -1,6 +1,9 @@
+import { createHash } from "crypto";
 import * as fs from "fs";
+import { homedir } from "os";
 import * as path from "path";
 import * as vscode from "vscode";
+import { writeSharedRag } from "./codeIndex";
 import { chunkSource, extractSymbols, type CodeChunk, type CodeSymbol } from "./symbols";
 import { cosine, embed } from "./vectors";
 
@@ -42,9 +45,20 @@ function readIndex(context: vscode.ExtensionContext): RagIndex {
   return { repoKey: repoKey(), updatedAt: 0, chunks: [] };
 }
 
-function writeIndex(context: vscode.ExtensionContext, index: RagIndex): void {
+function dataDir(): string {
+  return process.env.DRAWBRIDGE_DATA_DIR ?? path.join(homedir(), ".drawbridge");
+}
+
+function projectIdFor(filePath?: string): string {
+  const file = filePath ? vscode.Uri.file(filePath) : undefined;
+  const folder = file ? vscode.workspace.getWorkspaceFolder(file) : vscode.workspace.workspaceFolders?.[0];
+  return createHash("sha256").update(folder?.uri.toString() ?? "unassigned").digest("hex");
+}
+
+function writeIndex(context: vscode.ExtensionContext, index: RagIndex, filePath?: string): void {
   fs.mkdirSync(context.globalStorageUri.fsPath, { recursive: true });
   fs.writeFileSync(indexPath(context), JSON.stringify(index));
+  writeSharedRag(dataDir(), { projectId: projectIdFor(filePath), updatedAt: index.updatedAt, chunks: index.chunks });
 }
 
 export function deleteCodeIndex(context: vscode.ExtensionContext): void {
@@ -65,7 +79,7 @@ export function indexFile(context: vscode.ExtensionContext, filePath: string, so
     index.chunks.push({ ...chunk, vector: embed(chunk.text) });
   }
   index.updatedAt = Date.now();
-  writeIndex(context, index);
+  writeIndex(context, index, filePath);
   return index.chunks.filter((chunk) => chunk.path === relative).length;
 }
 

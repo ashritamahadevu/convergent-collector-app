@@ -117,6 +117,9 @@ async function main() {
       CG_DEMO_WS: wsDir,
       CG_DEMO_CDP_PORT: String(port),
       CG_DEMO: "1",
+      CG_DEMO_QUESTION: config.extension.demoQuestion
+        ? JSON.stringify(config.extension.demoQuestion)
+        : "",
     },
   });
   // A quick exit means the existing VS Code took the window. Leave the

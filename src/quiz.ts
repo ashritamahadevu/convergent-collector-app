@@ -29,6 +29,45 @@ function noteDemoQuestion(question: GeneratedQuestion): void {
   (globalThis as { __cgDemoQuestion?: GeneratedQuestion }).__cgDemoQuestion = question;
 }
 
+/**
+ * A scripted multiple-choice question for the recorded demo. Set by the demo
+ * launcher via CG_DEMO_QUESTION so the check runs with no API key. Returns
+ * undefined outside the demo or when nothing was provided.
+ */
+function demoQuestion(): GeneratedQuestion | undefined {
+  if (process.env.CG_DEMO !== "1") return undefined;
+  const raw = process.env.CG_DEMO_QUESTION;
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as {
+      question?: string;
+      options?: string[];
+      correctIndex?: number;
+      explanation?: string;
+      conceptTags?: string[];
+    };
+    if (
+      !parsed.question ||
+      !Array.isArray(parsed.options) ||
+      parsed.options.length < 2 ||
+      typeof parsed.correctIndex !== "number"
+    ) {
+      return undefined;
+    }
+    return {
+      kind: "multiple-choice",
+      question: parsed.question,
+      referenceAnswer: parsed.explanation ?? "",
+      criteria: [],
+      options: parsed.options,
+      correctIndex: parsed.correctIndex,
+      conceptTags: parsed.conceptTags ?? [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Long enough to see the correct-answer screen, short enough that the code is not held. */
 const PASS_HOLD_MS = 400;
 
@@ -64,6 +103,8 @@ export function beginQuestion(
   // still use a non-free-text mode so the free-text rubric retry cannot replace them.
   const mode = kind === "free-text" ? "free-text" : kind ? "multiple-choice" : getGradingMode();
   return (async () => {
+    const scripted = demoQuestion();
+    if (scripted) return scripted;
     const key = providerNeedsApiKey(provider) ? await getApiKey(context, provider) : "local";
     if (!key?.trim()) {
       throw Object.assign(new Error("missing-key"), { code: "missing-key" });
@@ -297,6 +338,10 @@ async function runComprehensionGateBody(
           5000,
         );
         const nextAction = await view.waitForSubmit();
+        if (process.env.CG_DEMO === "1" && nextAction.type === "next_question") {
+          view.close();
+          return false;
+        }
         if (nextAction.type === "next_question" && followups < maxFollowups) {
           try {
             question = await generateQuestion({ context, snippet, language: lang, mode, kind: "multiple-choice" });
@@ -358,6 +403,12 @@ async function runComprehensionGateBody(
       }
 
       if (payload.type === "next_question") {
+        // The recorded demo has one canned question. Next Question ends the
+        // check and the caller removes the code, instead of asking the model.
+        if (process.env.CG_DEMO === "1") {
+          view.close();
+          return false;
+        }
         /* User clicked "Next Question" after a wrong answer.  Generate a fresh
            follow-up question and show it.  followups was already incremented
            when the wrong answer was detected, so we don't touch it here. */

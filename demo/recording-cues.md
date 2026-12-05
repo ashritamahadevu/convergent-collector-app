@@ -6,7 +6,7 @@ Zoom by resting the pointer on the thing you are about to talk about, then press
 
 ## Before you hit record
 
-1. From the repo, run `npm run demo:extension`.
+1. From the repo, run `npm run demo`.
 2. When Claude asks, click **Trust folder** yourself.
 3. Start Recordly on the whole display.
 4. Leave `npm run demo:go` alone. That command types the prompt and clicks the quiz for you.
@@ -31,50 +31,34 @@ Say: "Claude writes it into the file, and the check opens beside it."
 
 ## 3. The question
 
-Point at the question text in the right column. Tight zoom.
+Wait until the right column shows a generated multiple-choice question: several choices and **Submit!**, not a typing box. The red bridge sits above the goblin on this screen, before any answer.
+
+Point at the question text. Tight zoom.
 
 Say: "I have to answer this before that code stays."
 
-## 4. Show explanation
+## 4. Drop the bridge
 
-Hover the goblin above the question until **Show explanation** appears. Tight zoom. Leave it unclicked.
+Point at the red bridge. Hovering lowers the two leaves from upright to flat, and they rise again when you move away. It only drops when you actually click, so you can rest on it while you talk. Do not click yet.
 
-Say: "I can ask for the explanation."
+Say: "I can drop the bridge and keep the code without answering."
 
-## 5. A wrong answer
+## 5. Show explanation
 
-Pick an answer that does not match those four functions. If the right one is selected, the check closes immediately and the next beat disappears. Point at the wrong choice, mark a zoom, and click it. Then point at **Submit!** and click it.
+Hover the goblin until **Show explanation** appears. Tight zoom. Leave it unclicked.
+
+Say: "Or I can ask for the explanation."
+
+## 6. A wrong answer
+
+Pick a choice that does not match the functions. If the right one is selected, the check closes immediately. Point at the wrong choice, mark a zoom, and click it. Then point at **Submit!** and click it.
 
 Say: "I'll take a guess."
 
-## 6. After the miss
+## 7. After the miss
 
-The goblin marks it wrong. Point at **Drop the bridge** (the up arrow), then at the down arrow under the goblin. That down arrow is Try again. Tight zoom on each. Click only **Drop the bridge**.
+The goblin marks it wrong. Point at the red down arrow. That is Try again. The bridge is not on this screen.
 
-Say: "I can drop the bridge and keep the code, or try again."
+Say: "I can try again."
 
-The code stays. This check is one moment. The next window is a different project.
-
-## 7. The dashboard
-
-Close the editor. The dashboard that follows in `npm run demo` clicks itself, so for this take open the dashboard and click it yourself. The sample project is named **Strong**. It is several weeks of saved checks, not the order-totals question you just did.
-
-Say: "This is Strong, a project that already has a few weeks of checks."
-
-The left rail, top to bottom, is Home, History, Growth, Map.
-
-**Home.** Stay wide. Point across the summary.
-
-**History.** Click History. Stay wide on the list, then click the newest check, "What does average() do?". Zoom that opened row, about one and a half times, enough to read the answer, the feedback, the file, and the score.
-
-Say: "Each check is saved with the question, the answer, and the score."
-
-**Growth.** Click Growth. Zoom the weekly chart, not the whole window.
-
-Say: "The score has been climbing."
-
-**Map.** Click Map. Zoom one file and its card.
-
-Say: "And I can see which files I actually understand."
-
-**Home.** Click Home. Stay wide. Stop Recordly.
+Click the down arrow to return to the question, then click the red bridge so the code stays. Clicking commits the drop; hovering alone does not. Stop Recordly.

@@ -20,7 +20,7 @@ function isInterviewView(value: unknown, id?: string): value is { interview: Int
   const interview = (value as { interview?: InterviewView } | null)?.interview;
   if (!interview || typeof interview.id !== "string" || (id !== undefined && interview.id !== id)) return false;
   if (!Array.isArray(interview.stages) || !Array.isArray(interview.concepts)) return false;
-  if (interview.pending !== null && (typeof interview.pending?.question !== "string" || typeof interview.pending.title !== "string")) return false;
+  if (interview.pending !== null && (typeof interview.pending?.question !== "string" || typeof interview.pending.title !== "string" || typeof interview.pending.topic !== "string")) return false;
   return interview.stages.every((stage) => typeof stage?.title === "string" && Array.isArray(stage.turns) &&
     (stage.feedback === null || typeof stage.feedback?.summary === "string"));
 }
@@ -203,7 +203,7 @@ export class DashboardClient {
     return this.request("/v1/interviews/" + id, (v): v is { interview: InterviewView } => isInterviewView(v, id));
   }
 
-  startInterview(body: { projectId: string; concepts: string[]; minutes: 10 | 20 | 30; role: "internship" | "new-grad" }): Promise<Result<{ interview: InterviewView }>> {
+  startInterview(body: { projectId: string; company: string; role: string; focus: string; minutes: 10 | 20 | 30 }): Promise<Result<{ interview: InterviewView }>> {
     return this.request("/v1/interviews", (v): v is { interview: InterviewView } => isInterviewView(v), body, 120000);
   }
 

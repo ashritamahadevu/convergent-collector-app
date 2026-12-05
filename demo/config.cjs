@@ -2,8 +2,7 @@
 //
 // Everything that controls how the recording looks lives here. Change the
 // numbers under `pace` to speed up or slow down the whole run, then re-run:
-//   npm run demo:dashboard
-//   npm run demo:extension
+//   npm run demo
 //
 // All timings are in milliseconds.
 module.exports = {
@@ -46,6 +45,23 @@ module.exports = {
 
     // Text that should appear once the generated code lands.
     expectInFile: "orderTotal",
+
+    // Shown instead of a model-generated question, so the demo runs with no
+    // API key. Based on the order-totals code Claude writes above.
+    demoQuestion: {
+      question:
+        "orderTotal(lines, taxRate) is called. What does it return?",
+      options: [
+        "The sum of every line's quantity times price, plus tax on that sum, rounded to the nearest cent.",
+        "The sum of every line's quantity, ignoring price.",
+        "The price of the most expensive line, with tax added.",
+        "The merchandise total, without any tax applied.",
+      ],
+      correctIndex: 0,
+      explanation:
+        "orderTotal sums lineSubtotal (quantity times price) for every line to get the merchandise total, adds taxDue (merchandise times taxRate), and rounds the result to the nearest cent.",
+      conceptTags: ["control-flow", "api-semantics"],
+    },
 
     // "miss" = show Explain, pick a wrong multiple-choice answer, then show Bypass and Try again.
     // "bypass" = press Bypass instead.

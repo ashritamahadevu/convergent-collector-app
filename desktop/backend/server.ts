@@ -1,9 +1,11 @@
+import * as fs from "node:fs";
 import * as http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { isDashboardEvent } from "../../src/dashboard/protocol";
 import { demoEvents, isDemoScenario } from "../../src/dashboard/demoScenarios";
 import { DashboardDatabase, withDemoView } from "./database";
 import { interviewAnswer, interviewList, interviewPrep, interviewRead, interviewStart } from "./interview";
+import { searchProject } from "../../src/memory/codeIndex";
 import { isProjectId } from "../../src/dashboard/views";
 import * as path from "node:path";
 
@@ -86,6 +88,17 @@ export async function startDashboardBackend(options: { databasePath: string; tok
         reply(200, { scenario: database.loadDemo(name, demoEvents(name)) }); return;
       }
       if (req.method === "GET" && url.pathname === "/v1/map") { reply(200, database.map()); return; }
+      if (req.method === "GET" && url.pathname === "/v1/interview/brief") {
+        try { reply(200, JSON.parse(fs.readFileSync(path.join(keyDir, "prep-brief.json"), "utf8"))); }
+        catch { reply(200, { company: "", role: "", focus: "", projectId: "", projectName: "" }); }
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/v1/code/search") {
+        const projectId = url.searchParams.get("projectId") ?? "";
+        const q = url.searchParams.get("q") ?? "";
+        if (!isProjectId(projectId) || q.length > 500) { reply(400, { error: "Invalid search" }); return; }
+        reply(200, { hits: searchProject(keyDir, projectId, q, 4) }); return;
+      }
       if (url.pathname.startsWith("/v1/interview")) req.socket?.setTimeout(120000);
       if (req.method === "GET" && url.pathname === "/v1/interview/prep") {
         const projectId = url.searchParams.get("projectId") ?? "";

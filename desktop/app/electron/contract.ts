@@ -35,17 +35,17 @@ export type UpdateStatus = {
   version: string | null;
   message: string | null;
 };
-export type InterviewRole = "internship" | "new-grad";
+export type InterviewRole = string;
 export type InterviewFeedback = {
   accuracy: string; depth: string; tradeoffs: string; clarity: string;
   summary: string; better: string; score: number;
 };
 export type InterviewView = {
-  id: string; projectId: string; projectName: string; role: InterviewRole;
+  id: string; projectId: string; projectName: string; company: string; role: string; focus: string;
   minutes: 10 | 20 | 30; concepts: string[]; startedAt: number; endsAt: number;
   status: "active" | "complete"; index: number; total: number; modelNote: string | null;
-  pending: { title: string; question: string; followUp: boolean } | null;
-  stages: { title: string; concepts: string[]; turns: { question: string; answer: string }[]; feedback: InterviewFeedback | null }[];
+  pending: { title: string; question: string; followUp: boolean; topic: string; concept: string } | null;
+  stages: { title: string; concepts: string[]; topic: string; turns: { question: string; answer: string }[]; feedback: InterviewFeedback | null }[];
 };
 export type InterviewSummary = {
   id: string; projectId: string; projectName: string; concepts: string[];
@@ -68,7 +68,7 @@ export interface DashboardBridge {
   readInterviewPrep(projectId: string): Promise<Result<{ prep: InterviewPrep }>>;
   readInterviews(): Promise<Result<{ interviews: InterviewSummary[] }>>;
   readInterview(id: string): Promise<Result<{ interview: InterviewView }>>;
-  startInterview(body: { projectId: string; concepts: string[]; minutes: 10 | 20 | 30; role: InterviewRole }): Promise<Result<{ interview: InterviewView }>>;
+  startInterview(body: { projectId: string; company: string; role: string; focus: string; minutes: 10 | 20 | 30 }): Promise<Result<{ interview: InterviewView }>>;
   answerInterview(id: string, answer: string): Promise<Result<{ interview: InterviewView }>>;
   readSettings(): Promise<Result<{ settings: SettingsEvent | null }>>;
   writeSettings(event: unknown): Promise<Result<{ eventId: string }>>;

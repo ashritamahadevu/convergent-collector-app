@@ -29,7 +29,7 @@ export default function Toolbar({ active }: { active: ToolbarItem | null }) {
         style={{ top }}
       >
         <span className="toolbar-liquid-core" />
-      </span>
+      </span>}
       {items.map((item) => (
         <span
           className={`toolbar-icon-slot ${item.id === active ? "toolbar-icon-slot-active" : ""}`}

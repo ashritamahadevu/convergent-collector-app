@@ -107,6 +107,33 @@ The desktop Projects view (Home > Browse projects) shows real project summaries 
 
 Known scaling limit: Growth currently loads the matching events and computes its average/points in JavaScript. In particular, `days=all` has no point limit. SQL aggregation plus paginated or bucketed chart points is deferred; use bounded periods for large histories.
 
+## Interview practice and agents
+
+Interview practice uses the provider and model saved in Settings. A CLI provider runs that CLI on this machine. The dashboard Interview page asks for a company, a role, and a focus, then asks one project-specific question at a time. Topics are interleaved: the same topic waits until two others have been asked, and the next question changes concept when another concept still has a topic.
+
+The extension copies its code index to `~/.drawbridge/rag/<project id>.json` when a file is saved. Question generation and grading search that index for short excerpts. If the index is empty, questions still name the recorded file and topic.
+
+`npm run mcp` speaks MCP over stdio and forwards to the dashboard backend. Start the backend first. The same command is the config for every agent app. Do not put an API key in the snippet.
+
+Claude Desktop and Claude Code:
+
+```json
+{ "mcpServers": { "drawbridge": { "command": "npm", "args": ["run", "mcp"], "cwd": "C:/path/to/convergent-collector-app" } } }
+```
+
+Cursor uses the same `mcpServers` entry in its MCP settings.
+
+Codex:
+
+```toml
+[mcp_servers.drawbridge]
+command = "npm"
+args = ["run", "mcp"]
+cwd = "C:/path/to/convergent-collector-app"
+```
+
+Antigravity uses an MCP server entry with the same command, args, and working directory. Another app that speaks MCP can launch this command too. It does not need its own server.
+
 ## Development checks
 
 ```sh

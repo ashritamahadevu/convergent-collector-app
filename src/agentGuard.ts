@@ -548,7 +548,7 @@ function observeDocument(
       !isUndoRedo(event) &&
       !isIgnoredCodePath(fsPath)
     ) {
-      pending.set(key, { fsPath, previous, current, snippet: added });
+      pending.set(key, { fsPath, previous: previous ?? "", current, snippet: added });
       scheduleFlush();
       return;
     }
